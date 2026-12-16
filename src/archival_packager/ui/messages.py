@@ -93,6 +93,9 @@ _PROGRESS: list[_Rule] = [
     _rule(raw(r"^配列前後を突合: (\d+)/(\d+) 行が一致（arrangement-map.csv）$"),
           lambda m: t("並べ替えの前後を照らし合わせました: {matched}/{total} 行が一致（arrangement-map.csv）",
                       matched=m[1], total=m[2])),
+    _rule(raw(r"^分割抽出の突合: (\d+) 件一致（元受入の残り (\d+) 件は他パッケージ扱い）$"),
+          lambda m: t("分割抽出の照合: {matched} 件が一致（元受入の残り {others} 件は他パッケージ扱い）",
+                      matched=m[1], others=m[2])),
     _rule(raw(r"^BagIt bag を組み立てています…$"), lambda m: t("BagIt 形式でまとめています…")),
     _rule(raw(r"^SIP を組み立てています…$"), lambda m: t("SIP を組み立てています…")),
     _rule(raw(r"^ZIP（無圧縮）に固めています…$"), lambda m: t("1 つの ZIP（圧縮なし）にまとめています…")),
@@ -423,3 +426,14 @@ def event_detail(text: str) -> str:
         if body != rest:
             return f"{path}: {body}"
     return text
+
+
+def pii_kind(kind: str) -> str:
+    """pii-report.csv の種別名（日本語）を画面の言語に合わせる。"""
+    return {
+        raw("メールアドレス"): t("メールアドレス"),
+        raw("電話番号"): t("電話番号"),
+        raw("マイナンバー"): t("マイナンバー"),
+        raw("クレジットカード番号"): t("クレジットカード番号"),
+        raw("郵便番号"): t("郵便番号"),
+    }.get(kind, kind)

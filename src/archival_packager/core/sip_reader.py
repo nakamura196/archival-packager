@@ -112,6 +112,7 @@ def read(sip_root: Path, *, is_bag: bool | None = None) -> ParsedSIP:
     meta: dict[str, _InheritedMeta] = {}
     descriptive: DescriptiveMetadata | None = None
 
+    matched_from_prior: set[str] = set()
     if subdoc is not None:
         formats_csv = subdoc / "formats.csv"
         if formats_csv.is_file():
@@ -130,6 +131,9 @@ def read(sip_root: Path, *, is_bag: bool | None = None) -> ParsedSIP:
                     descriptive,
                 )
 
+        # 分割・再編成時に元 SIP と一致したファイル一覧（一致した原本にだけ来歴リンクを付ける）。
+        matched_from_prior = _parse_matched_arrangement_paths(subdoc / "arrangement-map.csv")
+
         metadata_csv = _first_existing_file(
             [subdoc / "metadata.csv", subdoc.parent / "metadata.csv"]
         )
@@ -142,6 +146,15 @@ def read(sip_root: Path, *, is_bag: bool | None = None) -> ParsedSIP:
             whole = per_file.get("")
             if whole is not None:
                 descriptive = DescriptiveMetadata.merge(whole, descriptive)
+
+    source_sip_uuid = next(
+        (
+            f.value
+            for f in (descriptive.local_fields if descriptive else ())
+            if f.key == "source_sip_uuid" and f.value
+        ),
+        None,
+    )
 
     provenance = _read_provenance(subdoc)
 
@@ -183,6 +196,7 @@ def read(sip_root: Path, *, is_bag: bool | None = None) -> ParsedSIP:
                 mime_type=entry.mime,
                 virus_state=entry.virus_state,
                 descriptive=entry.descriptive,
+                source_sip_uuid=source_sip_uuid if rel in matched_from_prior else None,
                 # SIP 作成時の event は、日時と識別子を変えずにそのまま移す。
                 events=list(provenance.events.get(rel, [])) if provenance else [],
             )
@@ -328,6 +342,27 @@ def _parse_local_metadata_csv(text: str) -> tuple[LocalField, ...]:
         if key and val:
             out.append(LocalField(key=key, value=val, label=label))
     return tuple(out)
+
+
+def _parse_matched_arrangement_paths(path: Path) -> set[str]:
+    """arrangement-map.csv から「一致」した配列後パスの集合を返す。"""
+    if not path.is_file():
+        return set()
+    rows = _rows(_read_text(path))
+    if len(rows) < 2:
+        return set()
+    header = rows[0]
+    try:
+        i_after = header.index("配列後パス")
+        i_verdict = header.index("判定")
+    except ValueError:
+        return set()
+    matched: set[str] = set()
+    for fields in rows[1:]:
+        if i_after < len(fields) and i_verdict < len(fields):
+            if fields[i_verdict].strip() == "一致" and fields[i_after].strip():
+                matched.add(fields[i_after].strip())
+    return matched
 
 
 def _objects_relative(filename: str) -> str | None:

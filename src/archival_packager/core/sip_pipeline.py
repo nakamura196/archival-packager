@@ -423,9 +423,9 @@ def _scan_pii(files: list[ScannedFile], options: SIPOptions, progress: Progress)
         text = document_text.scannable(f, max_bytes=PII_SCAN_MAX_BYTES)
         if text is None:
             # 文書のはずなのに中身を取り出せなかったものは、黙って飛ばさない。
-            # 壊れた PDF や暗号化された PDF を「候補なし」に混ぜると、
+            # 壊れた/暗号化された PDF や Office 文書を「候補なし」に混ぜると、
             # 個人情報が入っていても「見つかりませんでした」と表示される。
-            f.pii_unreadable = document_text.is_pdf(f)
+            f.pii_unreadable = document_text.is_structured_document(f)
             continue
         f.pii_scanned = True
         findings = pii.scan(text)

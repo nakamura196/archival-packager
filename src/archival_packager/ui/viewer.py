@@ -606,7 +606,9 @@ def _pii_summary_box(report: package_report.PackageReport) -> ft.Control | None:
     pii = report.pii_summary
     if pii.total == 0:
         return None
-    kind_text = t("、").join(f"{kind} {count}" for kind, count in pii.by_kind)
+    kind_text = t("、").join(
+        f"{messages.pii_kind(kind)} {count}" for kind, count in pii.by_kind
+    )
     lines: list[ft.Control] = [
         ft.Text(
             t("個人情報の候補: {total} 件（{files} ファイル）",

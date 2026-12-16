@@ -292,6 +292,9 @@ class AIPFile:
 
     # metadata.csv の該当行から継承する file 単位の記述メタデータ
     descriptive: DescriptiveMetadata | None = None
+    #: 分割・再編成時に元受入 SIP のファイルと一致した場合の、元 SIP の UUID。
+    #: 新規追加ファイル（未突合）には付けない。
+    source_sip_uuid: str | None = None
 
     derivatives: list[Derivative] = field(default_factory=list)
     events: list[PremisEvent] = field(default_factory=list)

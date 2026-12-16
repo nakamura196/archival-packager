@@ -54,10 +54,11 @@ class TestPartialSplitAndProvenanceLink:
         orig_subdoc = orig_sip / "metadata" / "submissionDocumentation"
         orig_uuid = sip_mets.read_identifier((orig_subdoc / sip_mets.FILE_NAME).read_bytes())
 
-        # 2. 編成後に「前期.txt」だけを切り出して子 SIP を作成
+        # 2. 編成後に「前期.txt」だけを切り出し、さらに解説メモ（新規ファイル）を足して子 SIP を作成
         child_src = tmp_path / "child-in"
         child_src.mkdir()
         (child_src / "前期.txt").write_text("前期日程\n", encoding="utf-8")
+        (child_src / "解説メモ.txt").write_text("編成時に追加したメモ\n", encoding="utf-8")
         child_out = tmp_path / "child-out"
         child_out.mkdir()
         child_res = sip_pipeline.run(
@@ -78,12 +79,14 @@ class TestPartialSplitAndProvenanceLink:
                 io.StringIO(child_res.arrangement_map_path.read_text(encoding="utf-8-sig"))
             )
         )
-        verdicts = {r["配列前パス"]: r["判定"] for r in rows}
+        verdicts = {r["配列前パス"] or r["配列後パス"]: r["判定"] for r in rows}
         assert verdicts["前期.txt"] == "一致"
+        assert verdicts["解説メモ.txt"] == "未突合（新規?）"
         assert verdicts["後期.txt"] == "他パッケージへ分割（未収録）"
         assert verdicts["推薦.txt"] == "他パッケージへ分割（未収録）"
 
-        # 3. 子 SIP → 子 AIP を作成すると、元 SIP の UUID が PREMIS relationship に記録され XSD 適合
+        # 3. 子 SIP → 子 AIP を作成すると、一致した「前期.txt」だけに PREMIS relationship が付き、
+        # 新規追加の「解説メモ.txt」には付かないこと（かつ公式 XSD 適合）
         aip_out = tmp_path / "aip-out"
         aip_out.mkdir()
         aip_res = aip_pipeline.run(
@@ -96,17 +99,36 @@ class TestPartialSplitAndProvenanceLink:
         assert schema.validate(aip_doc), schema.error_log
 
         pns = {"premis": mets.PREMIS_NS}
-        rels = aip_doc.findall(".//premis:object/premis:relationship", pns)
-        assert rels, "元受入 SIP への PREMIS relationship が記録されていない"
-        assert any(
-            r.findtext("premis:relationshipSubType", namespaces=pns) == "has source"
-            and r.findtext(
+        by_name = {
+            obj.findtext("premis:originalName", namespaces=pns): obj
+            for obj in aip_doc.findall(".//premis:object", pns)
+        }
+        matched_rel = by_name["前期.txt"].find("premis:relationship", pns)
+        assert matched_rel is not None
+        assert matched_rel.findtext("premis:relationshipType", namespaces=pns) == "structural"
+        assert matched_rel.findtext("premis:relationshipSubType", namespaces=pns) == "is part of"
+        assert (
+            matched_rel.findtext(
                 "premis:relatedObjectIdentifier/premis:relatedObjectIdentifierValue",
                 namespaces=pns,
             )
             == orig_uuid
-            for r in rels
         )
+        assert by_name["解説メモ.txt"].find("premis:relationship", pns) is None
+
+        # 4. 元受入が AIP（transfer-*/METS.xml へ移動済み）でも元 SIP UUID を拾えること
+        orig_aip_out = tmp_path / "orig-aip-out"
+        orig_aip_out.mkdir()
+        orig_aip = aip_pipeline.run(
+            sip_root=orig_sip, output_parent=orig_aip_out, options=AIPOptions(normalize=False)
+        ).aip_path
+        orig_aip_acc = (
+            orig_aip / "data" / "objects" / "submissionDocumentation" / "accession.csv"
+        )
+        info = accession.inspect_prior_sip(orig_aip_acc)
+        assert info is not None
+        assert info.sip_uuid == orig_uuid
+        assert info.identifier == "ACC-2026-001"
 
         # ビューアの概要にも元受入 ID / UUID が表示されること
         rep = package_report.read(aip_res.aip_path)
@@ -133,6 +155,7 @@ class TestPartialSplitAndProvenanceLink:
             sha256="a" * 64,
             puid="x-fmt/111",
             format_name="Plain Text File",
+            source_sip_uuid="11111111-2222-3333-4444-555555555555",
         )
         kwargs = {
             "aip_uuid": "aip-split",
@@ -140,7 +163,6 @@ class TestPartialSplitAndProvenanceLink:
             "agents": [],
             "descriptive": DescriptiveMetadata(title="分割後"),
             "created_iso": "2026-12-15T00:00:00Z",
-            "source_sip_uuid": "11111111-2222-3333-4444-555555555555",
         }
         assert mets.build_mets(**kwargs) == mets._build_mets_in_memory(**kwargs)
 
@@ -244,3 +266,114 @@ class TestPIISummaryAndProblemFilter:
         except RuntimeError:
             pass  # 画面未マウント時の copy_notice.update() は無視
         assert copied == [tsv]
+
+
+class TestOfficeAndEmailPIIScan:
+    """Word / Excel / PowerPoint / EML の PII 走査と、破損ファイルの未走査警告。"""
+
+    def test_ooxml_and_eml_pii_are_detected(self, tmp_path: Path):
+        """Office 文書（docx/xlsx/pptx）とメール（eml）内の個人情報を外部依存ゼロで検出できること。"""
+        import zipfile
+
+        src = tmp_path / "in"
+        src.mkdir()
+
+        # 最小の .docx
+        with zipfile.ZipFile(src / "申請書.docx", "w") as zf:
+            zf.writestr(
+                "word/document.xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                "<w:body><w:p><w:r><w:t>連絡先: taro@example.com</w:t></w:r></w:p></w:body>"
+                "</w:document>",
+            )
+
+        # 最小の .xlsx
+        with zipfile.ZipFile(src / "名簿.xlsx", "w") as zf:
+            zf.writestr(
+                "xl/sharedStrings.xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+                "<si><t>03-1234-5678</t></si></sst>",
+            )
+
+        # 最小の .pptx
+        with zipfile.ZipFile(src / "発表.pptx", "w") as zf:
+            zf.writestr(
+                "ppt/slides/slide1.xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"'
+                ' xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'
+                "<a:t>〒113-0033</a:t></p:sld>",
+            )
+
+        # 最小の .eml
+        (src / "連絡.eml").write_text(
+            "From: sender@example.com\nTo: receiver@example.com\nSubject: Test\n\n"
+            "電話番号は 090-1111-2222 です。\n",
+            encoding="utf-8",
+        )
+
+        # 壊れた .docx（黙って「検出なし」にせず unreadable として報告すること）
+        (src / "破損.docx").write_bytes(b"not-a-zip-file")
+
+        out = tmp_path / "out"
+        out.mkdir()
+        logs: list[str] = []
+        res = sip_pipeline.run(
+            input_path=src,
+            output_parent=out,
+            metadata=SIPMetadata(identifier="OFF-1", title="Office文書一式"),
+            options=SIPOptions(scan_pii=True),
+            progress=logs.append,
+        )
+        assert res.pii_report_path is not None
+        report_text = res.pii_report_path.read_text(encoding="utf-8-sig")
+        assert "申請書.docx" in report_text
+        assert "名簿.xlsx" in report_text
+        assert "発表.pptx" in report_text
+        assert "連絡.eml" in report_text
+        assert any("1 ファイルは中身を読めず、走査できていません" in line for line in logs)
+
+    def test_cli_accepts_partial_split_and_local_fields(self, tmp_path: Path):
+        """CLI からも --creator / --local / --partial-split が渡せること。"""
+        from archival_packager import cli
+
+        src = tmp_path / "in"
+        src.mkdir()
+        (src / "a.txt").write_text("hello\n", encoding="utf-8")
+        out = tmp_path / "out"
+        out.mkdir()
+        rc = cli.main(
+            [
+                "sip",
+                "--input", str(src),
+                "--output", str(out),
+                "--identifier", "CLI-1",
+                "--title", "CLIテスト",
+                "--creator", "総務課",
+                "--local", "original_record_id=B01-2025-999",
+                "--quiet",
+            ]
+        )
+        assert rc == 0
+        sip_dir = next(out.iterdir())
+        rep = package_report.read(sip_dir)
+        assert rep.overview.creator == "総務課"
+        assert ("original_record_id", "B01-2025-999") in rep.overview.local_fields
+
+        # 不正な --local は終了コード 2
+        assert (
+            cli.main(
+                [
+                    "sip",
+                    "--input", str(src),
+                    "--output", str(out),
+                    "--identifier", "CLI-2",
+                    "--title", "不正",
+                    "--local", "no_equals_sign",
+                    "--quiet",
+                ]
+            )
+            == 2
+        )

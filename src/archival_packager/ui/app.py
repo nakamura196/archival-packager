@@ -432,6 +432,11 @@ def main(page: ft.Page) -> None:
         value=False,
         visible=False,
     )
+    clear_prior_button = ft.TextButton(
+        t("選択を外す"),
+        icon=ft.Icons.CLOSE,
+        visible=False,
+    )
     #: 選んだものが使えないときの理由。欄のすぐ下に赤で出す。
     input_note = ft.Text("", size=12, color=ft.Colors.ERROR, visible=False)
     output_note = ft.Text("", size=12, color=ft.Colors.ERROR, visible=False)
@@ -615,7 +620,18 @@ def main(page: ft.Page) -> None:
             state.prior_accession = Path(files[0].path)
             prior_label.value = files[0].path
             partial_split.visible = True
+            clear_prior_button.visible = True
         page.update()
+
+    def clear_prior(_e: ft.ControlEvent) -> None:
+        state.prior_accession = None
+        prior_label.value = t("未選択（任意）")
+        partial_split.value = False
+        partial_split.visible = False
+        clear_prior_button.visible = False
+        page.update()
+
+    clear_prior_button.on_click = clear_prior
 
     # ------------------------------------------------------------------
     # 実行
@@ -1037,10 +1053,16 @@ def main(page: ft.Page) -> None:
             metadata_section,
             prior_section := section(
                 t("前回の受け入れ記録（並べ替えの前後を照らし合わせる）"),
-                ft.OutlinedButton(
-                    t("accession.csv を選ぶ"),
-                    icon=ft.Icons.UPLOAD_FILE,
-                    on_click=choose_prior,
+                ft.Row(
+                    [
+                        ft.OutlinedButton(
+                            t("accession.csv を選ぶ"),
+                            icon=ft.Icons.UPLOAD_FILE,
+                            on_click=choose_prior,
+                        ),
+                        clear_prior_button,
+                    ],
+                    spacing=8,
                 ),
                 prior_label,
                 partial_split,

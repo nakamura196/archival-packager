@@ -251,7 +251,6 @@ def build_mets(
     created_iso: str,
     submission_documentation: list[SubmissionDocument] | None = None,
     package_name: str | None = None,
-    source_sip_uuid: str | None = None,
 ) -> bytes:
     """METS を組み立てて UTF-8 のバイト列で返す。
 
@@ -269,7 +268,6 @@ def build_mets(
         created_iso=created_iso,
         submission_documentation=submission_documentation,
         package_name=package_name,
-        source_sip_uuid=source_sip_uuid,
     )
     return buf.getvalue()
 
@@ -284,7 +282,6 @@ def write_mets(
     created_iso: str,
     submission_documentation: list[SubmissionDocument] | None = None,
     package_name: str | None = None,
-    source_sip_uuid: str | None = None,
 ) -> None:
     """METS をセクションごとに組んでは `out` へ流す。
 
@@ -345,8 +342,9 @@ def write_mets(
             format_name=f.format_name,
             puid=f.puid,
             original_name=f.relative_path,
-            related_uuid=source_sip_uuid,
-            relationship_subtype="has source" if source_sip_uuid else None,
+            related_uuid=f.source_sip_uuid,
+            relationship_type="structural" if f.source_sip_uuid else None,
+            relationship_subtype="is part of" if f.source_sip_uuid else None,
             events=f.events,
             agent_kinds=agent_kinds,
         )
@@ -393,7 +391,6 @@ def _build_mets_in_memory(
     created_iso: str,
     submission_documentation: list[SubmissionDocument] | None = None,
     package_name: str | None = None,
-    source_sip_uuid: str | None = None,
 ) -> bytes:
     """**参照用。本番経路では使わない（テストからのみ呼ぶ）。**
 
@@ -442,8 +439,9 @@ def _build_mets_in_memory(
             format_name=f.format_name,
             puid=f.puid,
             original_name=f.relative_path,
-            related_uuid=source_sip_uuid,
-            relationship_subtype="has source" if source_sip_uuid else None,
+            related_uuid=f.source_sip_uuid,
+            relationship_type="structural" if f.source_sip_uuid else None,
+            relationship_subtype="is part of" if f.source_sip_uuid else None,
             events=f.events,
             agent_kinds=agent_kinds,
         )
@@ -609,6 +607,7 @@ def _append_object_amd_sec(
     relationship_subtype: str | None,
     events: list[PremisEvent],
     agent_kinds: dict[str, AgentKind],
+    relationship_type: str | None = "derivation",
 ) -> None:
     """1 オブジェクト（原本 or 派生物）の amdSec。"""
     amd = etree.SubElement(parent, _q(METS_NS, "amdSec"), ID=adm_id)
@@ -623,6 +622,7 @@ def _append_object_amd_sec(
         puid=puid,
         original_name=original_name,
         related_uuid=related_uuid,
+        relationship_type=relationship_type,
         relationship_subtype=relationship_subtype,
     )
 
@@ -650,6 +650,7 @@ def _append_object(
     original_name: str | None,
     related_uuid: str | None,
     relationship_subtype: str | None,
+    relationship_type: str | None = "derivation",
 ) -> None:
     obj = etree.SubElement(parent, _q(PREMIS_NS, "object"))
     obj.set(_q(XSI_NS, "type"), "premis:file")
@@ -679,7 +680,9 @@ def _append_object(
 
     if related_uuid and relationship_subtype:
         rel = etree.SubElement(obj, _q(PREMIS_NS, "relationship"))
-        etree.SubElement(rel, _q(PREMIS_NS, "relationshipType")).text = "derivation"
+        etree.SubElement(rel, _q(PREMIS_NS, "relationshipType")).text = (
+            relationship_type or "derivation"
+        )
         etree.SubElement(rel, _q(PREMIS_NS, "relationshipSubType")).text = relationship_subtype
         related = etree.SubElement(rel, _q(PREMIS_NS, "relatedObjectIdentifier"))
         etree.SubElement(related, _q(PREMIS_NS, "relatedObjectIdentifierType")).text = "UUID"

@@ -703,4 +703,12 @@ TEXTS: dict[str, str] = {
     "要確認一覧をコピー": "Copy review list",
     "要確認一覧をコピーしました（Excel やメールに貼り付けられます）":
         "Copied review list (ready to paste into Excel or email)",
+    "選択を外す": "Clear selection",
+    "分割抽出の照合: {matched} 件が一致（元受入の残り {others} 件は他パッケージ扱い）":
+        "Partial split check: {matched} matched ({others} remaining files treated as split)",
+    "メールアドレス": "Email address",
+    "電話番号": "Phone number",
+    "マイナンバー": "My Number",
+    "クレジットカード番号": "Credit card number",
+    "郵便番号": "Postal code",
 }

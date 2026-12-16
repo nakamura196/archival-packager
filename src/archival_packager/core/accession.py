@@ -50,12 +50,19 @@ def inspect_prior_sip(accession_path: Path) -> PriorSIPInfo | None:
 
     subdoc = accession_path.parent
     sip_uuid = ""
-    mets_path = subdoc / sip_mets.FILE_NAME
-    if mets_path.is_file():
+    # SIP では submissionDocumentation/sip-mets.xml、
+    # AIP では submissionDocumentation/transfer-<名前>-<uuid>/METS.xml に移動している。
+    mets_candidates = [subdoc / sip_mets.FILE_NAME]
+    mets_candidates.extend(sorted(subdoc.glob(f"transfer-*/{sip_mets.AIP_FILE_NAME}")))
+    for mets_path in mets_candidates:
+        if not mets_path.is_file():
+            continue
         try:
             sip_uuid = sip_mets.read_identifier(mets_path.read_bytes())
+            if sip_uuid:
+                break
         except Exception:  # noqa: BLE001
-            sip_uuid = ""
+            continue
 
     identifier = title = ""
     desc_path = subdoc / "description.csv"
