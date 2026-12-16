@@ -42,6 +42,7 @@ class SIPOptions:
 
     make_bag: bool = False  # BagIt bag として梱包するか
     prior_accession_path: Path | None = None  # 前回の accession.csv（指定時は arrangement-map.csv を出力）
+    partial_split: bool = False  # 分割・一部切り出しとして突合するか（残りを欠落扱いにしない）
     scan_pii: bool = False  # 個人情報(PII)候補を走査するか
     scan_virus: bool = False  # ウイルス検査（同梱 clamscan＋取得済み DB があれば実行）
     sanitize_filenames: bool = False  # 受入時にファイル名を安全化するか

@@ -22,6 +22,7 @@ from __future__ import annotations
 import csv
 import io
 from dataclasses import dataclass
+from pathlib import Path
 
 from .models import ScannedFile
 
@@ -29,6 +30,53 @@ CRLF = "\r\n"
 
 COL_ORIGINAL_PATH = "原パス（受入時）"
 COL_SHA256 = "SHA-256"
+
+
+@dataclass(slots=True, frozen=True)
+class PriorSIPInfo:
+    """前回の accession.csv が属する元 SIP の識別情報（分割・再編成時の来歴リンク用）。"""
+
+    sip_uuid: str = ""
+    identifier: str = ""
+    title: str = ""
+
+
+def inspect_prior_sip(accession_path: Path) -> PriorSIPInfo | None:
+    """accession.csv と同じフォルダにある sip-mets.xml / description.csv から元 SIP 情報を読む。
+
+    単体の accession.csv だけが渡された場合（元 SIP フォルダ外）は None を返す。
+    """
+    from . import sip_mets
+
+    subdoc = accession_path.parent
+    sip_uuid = ""
+    mets_path = subdoc / sip_mets.FILE_NAME
+    if mets_path.is_file():
+        try:
+            sip_uuid = sip_mets.read_identifier(mets_path.read_bytes())
+        except Exception:  # noqa: BLE001
+            sip_uuid = ""
+
+    identifier = title = ""
+    desc_path = subdoc / "description.csv"
+    if desc_path.is_file():
+        try:
+            text = desc_path.read_text(encoding="utf-8-sig", errors="replace")
+            rows = list(csv.reader(io.StringIO(text, newline="")))
+            if len(rows) >= 2:
+                header, vals = rows[0], rows[1]
+                if "Identifier" in header:
+                    idx = header.index("Identifier")
+                    identifier = vals[idx].strip() if idx < len(vals) else ""
+                if "Title" in header:
+                    idx = header.index("Title")
+                    title = vals[idx].strip() if idx < len(vals) else ""
+        except OSError:
+            pass
+
+    if not any((sip_uuid, identifier, title)):
+        return None
+    return PriorSIPInfo(sip_uuid=sip_uuid, identifier=identifier, title=title)
 
 
 @dataclass(slots=True, frozen=True)
@@ -146,14 +194,19 @@ def join(current: list[ScannedFile], prior: list[AccessionRecord]) -> list[Arran
     return rows
 
 
-def to_csv(rows: list[ArrangementRow]) -> str:
-    """対応表を CSV に整形する（BOM は書き出し側で付与・CRLF）。"""
+def to_csv(rows: list[ArrangementRow], *, partial_split: bool = False) -> str:
+    """対応表を CSV に整形する（BOM は書き出し側で付与・CRLF）。
+
+    partial_split=True のときは 1 つの大きな受入フォルダを複数パッケージへ分割する
+    運用とみなし、今回のパッケージに含まれない元ファイルを「欠落?」ではなく
+    「他パッケージへ分割（未収録）」として記録する（2026-11-27 研究会）。
+    """
     out: list[list[str]] = [["配列前パス", "配列後パス", "突合キー種別", "キー", "判定"]]
     for r in rows:
         if r.matched:
             verdict = "一致"
         elif not r.after:
-            verdict = "配列前のみ（欠落?）"
+            verdict = "他パッケージへ分割（未収録）" if partial_split else "配列前のみ（欠落?）"
         else:
             verdict = "未突合（新規?）"
         out.append([r.before, r.after, r.key_kind, r.key, verdict])

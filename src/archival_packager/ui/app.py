@@ -427,6 +427,11 @@ def main(page: ft.Page) -> None:
     input_label = ft.Text(t("未選択"), size=12, color=ft.Colors.ON_SURFACE_VARIANT)
     output_label = ft.Text(t("未選択"), size=12, color=ft.Colors.ON_SURFACE_VARIANT)
     prior_label = ft.Text(t("未選択（任意）"), size=12, color=ft.Colors.ON_SURFACE_VARIANT)
+    partial_split = ft.Checkbox(
+        label=t("分割・一部切り出しとして突合する（残りを欠落扱いにしない）"),
+        value=False,
+        visible=False,
+    )
     #: 選んだものが使えないときの理由。欄のすぐ下に赤で出す。
     input_note = ft.Text("", size=12, color=ft.Colors.ERROR, visible=False)
     output_note = ft.Text("", size=12, color=ft.Colors.ERROR, visible=False)
@@ -609,6 +614,7 @@ def main(page: ft.Page) -> None:
         if files:
             state.prior_accession = Path(files[0].path)
             prior_label.value = files[0].path
+            partial_split.visible = True
         page.update()
 
     # ------------------------------------------------------------------
@@ -777,6 +783,7 @@ def main(page: ft.Page) -> None:
                         sanitize_filenames=sanitize.value,
                         serialize_zip=serialize_zip.value and selected == MODE_SIP,
                         prior_accession_path=state.prior_accession,
+                        partial_split=partial_split.value,
                     ),
                     progress=log,
                 )
@@ -1036,6 +1043,7 @@ def main(page: ft.Page) -> None:
                     on_click=choose_prior,
                 ),
                 prior_label,
+                partial_split,
             ),
         ],
         spacing=14,
@@ -1162,8 +1170,14 @@ def main(page: ft.Page) -> None:
         shell.content = main_view
         shell.update()
 
+    def copy_text(text: str) -> None:
+        async def _do() -> None:
+            await clipboard.set(text)
+
+        page.run_task(_do)
+
     def open_viewer(path: Path) -> None:
-        shell.content = viewer.build(path, on_close=close_viewer)
+        shell.content = viewer.build(path, on_close=close_viewer, on_copy=copy_text)
         shell.update()
 
     def open_about(_e: ft.ControlEvent | None = None) -> None:

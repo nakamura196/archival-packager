@@ -121,6 +121,14 @@ def run(
 
         aip_uuid = str(_uuid.uuid4())
         descriptive = DescriptiveMetadata.merge(options.descriptive, parsed.descriptive)
+        source_sip_uuid = next(
+            (
+                f.value
+                for f in (descriptive.local_fields if descriptive else ())
+                if f.key == "source_sip_uuid" and f.value
+            ),
+            None,
+        )
 
         # **バイト列にしてから渡さない。** 5 万件の METS は 300MB 近くになり、
         # 戻り値として持つだけでそのぶん常駐する（実測 283.8MiB）。
@@ -138,6 +146,7 @@ def run(
                 ),
                 # Archivematica と同じ "<名前>-<uuid>"
                 package_name=f"{sip_root.name}-{aip_uuid}",
+                source_sip_uuid=source_sip_uuid,
             )
 
         result = _build(

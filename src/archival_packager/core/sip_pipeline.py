@@ -42,6 +42,7 @@ from . import (
 from .aip_models import AgentKind, DerivativePurpose, DescriptiveMetadata, Executor, PremisAgent
 from .aip_pipeline import APP_AGENT_ID, APP_AGENT_NAME
 from .models import (
+    LocalField,
     ScannedFile,
     SIPMetadata,
     SIPOptions,
@@ -139,22 +140,25 @@ def run(
             )
         _scan_pii(files, options, progress)
 
+        # 前回の accession.csv が指定されていれば、元 SIP の識別情報を来歴として引き継ぐ。
+        effective_metadata = _attach_prior_sip_links(metadata, options.prior_accession_path)
+
         docs = _build_documents(
-            files, root, scan_root, metadata, options, structured, virus_status,
+            files, root, scan_root, effective_metadata, options, structured, virus_status,
             format_status, source_note, progress,
         )
         # 同じ記録を premis.xml と SIP の METS の 2 つの形で書く（core/sip_mets.py の冒頭）。
         collected = sip_premis.collect(files, provenance)
         docs.premis_xml = sip_premis.build(files, provenance, collected)
         sip_descriptive = DescriptiveMetadata(
-            identifier=metadata.identifier or None,
-            title=metadata.title or None,
-            creator=metadata.creator or None,
-            date=metadata.date_note or None,
-            description=metadata.scope_note or None,
-            language=metadata.language or None,
-            access_rights=metadata.access_rights or None,
-            local_fields=metadata.local_fields,
+            identifier=effective_metadata.identifier or None,
+            title=effective_metadata.title or None,
+            creator=effective_metadata.creator or None,
+            date=effective_metadata.date_note or None,
+            description=effective_metadata.scope_note or None,
+            language=effective_metadata.language or None,
+            access_rights=effective_metadata.access_rights or None,
+            local_fields=effective_metadata.local_fields,
         )
         docs.sip_mets_xml = sip_mets.build(
             *collected,
@@ -553,5 +557,44 @@ def _arrangement_map(
     prior = accession_mod.parse(prior_text)
     rows = accession_mod.join(files, prior)
     matched = sum(1 for r in rows if r.matched)
-    progress(f"配列前後を突合: {matched}/{len(rows)} 行が一致（arrangement-map.csv）")
-    return accession_mod.to_csv(rows)
+    if options.partial_split:
+        others = sum(1 for r in rows if not r.matched and not r.after)
+        progress(
+            f"分割抽出の突合: {matched} 件一致（元受入の残り {others} 件は他パッケージ扱い）"
+        )
+    else:
+        progress(f"配列前後を突合: {matched}/{len(rows)} 行が一致（arrangement-map.csv）")
+    return accession_mod.to_csv(rows, partial_split=options.partial_split)
+
+
+def _attach_prior_sip_links(
+    metadata: SIPMetadata, prior_path: Path | None
+) -> SIPMetadata:
+    """前回の accession.csv の元 SIP 情報があれば local_fields に来歴リンクを添える。"""
+    if prior_path is None:
+        return metadata
+    info = accession_mod.inspect_prior_sip(prior_path)
+    if info is None:
+        return metadata
+    existing = {f.key for f in metadata.local_fields}
+    extra: list[LocalField] = list(metadata.local_fields)
+    if info.sip_uuid and "source_sip_uuid" not in existing:
+        extra.append(
+            LocalField(key="source_sip_uuid", value=info.sip_uuid, label="元受入 SIP (UUID)")
+        )
+    if info.identifier and "source_sip_id" not in existing:
+        extra.append(
+            LocalField(key="source_sip_id", value=info.identifier, label="元受入 ID")
+        )
+    if len(extra) == len(metadata.local_fields):
+        return metadata
+    return SIPMetadata(
+        identifier=metadata.identifier,
+        title=metadata.title,
+        scope_note=metadata.scope_note,
+        date_note=metadata.date_note,
+        creator=metadata.creator,
+        language=metadata.language,
+        access_rights=metadata.access_rights,
+        local_fields=tuple(extra),
+    )

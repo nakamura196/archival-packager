@@ -251,6 +251,7 @@ def build_mets(
     created_iso: str,
     submission_documentation: list[SubmissionDocument] | None = None,
     package_name: str | None = None,
+    source_sip_uuid: str | None = None,
 ) -> bytes:
     """METS を組み立てて UTF-8 のバイト列で返す。
 
@@ -268,6 +269,7 @@ def build_mets(
         created_iso=created_iso,
         submission_documentation=submission_documentation,
         package_name=package_name,
+        source_sip_uuid=source_sip_uuid,
     )
     return buf.getvalue()
 
@@ -282,6 +284,7 @@ def write_mets(
     created_iso: str,
     submission_documentation: list[SubmissionDocument] | None = None,
     package_name: str | None = None,
+    source_sip_uuid: str | None = None,
 ) -> None:
     """METS をセクションごとに組んでは `out` へ流す。
 
@@ -342,8 +345,8 @@ def write_mets(
             format_name=f.format_name,
             puid=f.puid,
             original_name=f.relative_path,
-            related_uuid=None,
-            relationship_subtype=None,
+            related_uuid=source_sip_uuid,
+            relationship_subtype="has source" if source_sip_uuid else None,
             events=f.events,
             agent_kinds=agent_kinds,
         )
@@ -390,6 +393,7 @@ def _build_mets_in_memory(
     created_iso: str,
     submission_documentation: list[SubmissionDocument] | None = None,
     package_name: str | None = None,
+    source_sip_uuid: str | None = None,
 ) -> bytes:
     """**参照用。本番経路では使わない（テストからのみ呼ぶ）。**
 
@@ -438,8 +442,8 @@ def _build_mets_in_memory(
             format_name=f.format_name,
             puid=f.puid,
             original_name=f.relative_path,
-            related_uuid=None,
-            relationship_subtype=None,
+            related_uuid=source_sip_uuid,
+            relationship_subtype="has source" if source_sip_uuid else None,
             events=f.events,
             agent_kinds=agent_kinds,
         )

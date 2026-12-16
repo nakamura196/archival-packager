@@ -154,6 +154,16 @@ class Summary:
 
 
 @dataclass(frozen=True)
+class PIISummary:
+    """pii-report.csv の集計。大量検出時に全体像を掴むためのサマリ。"""
+
+    total: int = 0
+    file_count: int = 0
+    by_kind: tuple[tuple[str, int], ...] = ()
+    top_files: tuple[tuple[str, int], ...] = ()
+
+
+@dataclass(frozen=True)
 class PackageReport:
     root: Path
     overview: Overview
@@ -161,6 +171,7 @@ class PackageReport:
     files: list[FileRow] = field(default_factory=list)
     summary: Summary = field(default_factory=Summary)
     mets_path: Path | None = None
+    pii_summary: PIISummary = field(default_factory=PIISummary)
 
 
 def find_mets(root: Path) -> Path | None:
@@ -310,6 +321,7 @@ def _read_mets(root: Path, mets_path: Path) -> PackageReport:
 
     events.sort(key=lambda e: e.date_time)
     files = _merge_inherited_csv(root, files)
+    pii_summary = _read_pii_summary(submission_dir(root) or _find_metadata_dir(root))
 
     return PackageReport(
         root=root,
@@ -332,6 +344,7 @@ def _read_mets(root: Path, mets_path: Path) -> PackageReport:
         events=events,
         files=files,
         mets_path=mets_path,
+        pii_summary=pii_summary,
     )
 
 
@@ -568,7 +581,54 @@ def _read_sip(root: Path, metadata: Path | None = None) -> PackageReport:
         ),
         files=files,
         events=events,
+        pii_summary=_read_pii_summary(metadata),
     )
+
+
+def _read_pii_summary(metadata: Path | None, *, top_n: int = 20) -> PIISummary:
+    """pii-report.csv を集計して種別ごと・ファイルごとの件数サマリを返す。"""
+    if metadata is None:
+        return PIISummary()
+    rows = _rows(metadata / "pii-report.csv")
+    if not rows:
+        return PIISummary()
+    by_kind: dict[str, int] = {}
+    by_file: dict[str, int] = {}
+    for row in rows:
+        kind = (row.get("種別") or "").strip() or "unknown"
+        rel = (row.get("相対パス") or "").strip()
+        by_kind[kind] = by_kind.get(kind, 0) + 1
+        if rel:
+            by_file[rel] = by_file.get(rel, 0) + 1
+    sorted_kinds = tuple(sorted(by_kind.items(), key=lambda kv: (-kv[1], kv[0])))
+    sorted_files = tuple(sorted(by_file.items(), key=lambda kv: (-kv[1], kv[0]))[:top_n])
+    return PIISummary(
+        total=len(rows),
+        file_count=len(by_file),
+        by_kind=sorted_kinds,
+        top_files=sorted_files,
+    )
+
+
+def is_problem_file(f: FileRow) -> bool:
+    """原課への確認・差戻し対象になる問題があるファイルか。"""
+    unidentified = not f.puid and f.format_name in ("", "unknown")
+    has_warning = bool(f.warning and f.warning not in ("", "-", "なし"))
+    has_virus = bool(f.virus and f.virus.startswith("検出:"))
+    return unidentified or has_warning or has_virus
+
+
+def problem_rows_tsv(report: PackageReport) -> str:
+    """要確認ファイルだけを集めた TSV（メールや Excel にそのまま貼れる差戻し一覧）。"""
+    lines = ["ファイル\t形式\tPRONOM\tウイルス検査\t警告"]
+    for pair in conversions(report):
+        f = pair.original
+        if not is_problem_file(f):
+            continue
+        path = f.path.split("objects/", 1)[-1] if f.path.startswith("objects/") else f.path
+        fmt = f.format_name if f.format_name not in ("", "unknown") else "不明"
+        lines.append("\t".join((path, fmt, f.puid or "-", f.virus or "-", f.warning or "-")))
+    return "\n".join(lines) + "\n"
 
 
 def _sip_events(path: Path) -> list[EventRow]:

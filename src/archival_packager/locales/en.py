@@ -692,4 +692,15 @@ TEXTS: dict[str, str] = {
     "新しいテンプレートを作る": "New template",
     "保存": "Save",
     "設定ファイルの場所を開く": "Open settings folder",
+    # Phase 3: 分割・再編成、PII サマリ、要確認フィルタ
+    "分割・一部切り出しとして突合する（残りを欠落扱いにしない）":
+        "Treat as partial split (do not flag remaining files as missing)",
+    "個人情報の候補: {total} 件（{files} ファイル）":
+        "Possible personal information: {total} hits across {files} files",
+    "内訳: {kinds}": "Breakdown: {kinds}",
+    "検出の多いファイル（上位 {count} 件）": "Files with most hits (top {count})",
+    "要確認のみ表示（{count} 件）": "Show items needing review only ({count})",
+    "要確認一覧をコピー": "Copy review list",
+    "要確認一覧をコピーしました（Excel やメールに貼り付けられます）":
+        "Copied review list (ready to paste into Excel or email)",
 }

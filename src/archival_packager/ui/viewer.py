@@ -601,6 +601,41 @@ def _breakdown(report: package_report.PackageReport) -> ft.Control:
     )
 
 
+def _pii_summary_box(report: package_report.PackageReport) -> ft.Control | None:
+    """PII 検出のサマリ。大量検出時でも種別と上位ファイルから全体像を掴めるようにする。"""
+    pii = report.pii_summary
+    if pii.total == 0:
+        return None
+    kind_text = t("、").join(f"{kind} {count}" for kind, count in pii.by_kind)
+    lines: list[ft.Control] = [
+        ft.Text(
+            t("個人情報の候補: {total} 件（{files} ファイル）",
+              total=pii.total, files=pii.file_count),
+            size=13,
+            weight=ft.FontWeight.BOLD,
+            color=ft.Colors.ORANGE_800,
+        ),
+        ft.Text(t("内訳: {kinds}", kinds=kind_text), size=12),
+    ]
+    if pii.top_files:
+        lines.append(
+            ft.Text(
+                t("検出の多いファイル（上位 {count} 件）", count=len(pii.top_files)),
+                size=11,
+                color=_LABEL_COLOR,
+            )
+        )
+        for rel, cnt in pii.top_files[:10]:
+            lines.append(_mono(f"{rel} ({cnt})"))
+    return ft.Container(
+        ft.Column(lines, spacing=4),
+        bgcolor=ft.Colors.AMBER_50,
+        border=ft.Border.all(1, ft.Colors.AMBER_400),
+        border_radius=6,
+        padding=12,
+    )
+
+
 def _overview_tab(
     report: package_report.PackageReport,
     on_show_sip: Callable[[], None] | None = None,
@@ -641,6 +676,9 @@ def _overview_tab(
             )
         )
     items.append(ft.Container(_breakdown(report), padding=ft.Padding.only(top=20)))
+    pii_box = _pii_summary_box(report)
+    if pii_box is not None:
+        items.append(ft.Container(pii_box, padding=ft.Padding.only(top=12)))
     items.append(
         ft.Container(
             ft.Row(
@@ -913,7 +951,10 @@ def _display_path(path: str) -> str:
     return path.split("objects/", 1)[-1] if path.startswith("objects/") else path
 
 
-def _files_tab(report: package_report.PackageReport) -> ft.Control:
+def _files_tab(
+    report: package_report.PackageReport,
+    on_copy: Callable[[str], None] | None = None,
+) -> ft.Control:
     """変換の対象（原本）だけを並べ、保存用の写しを同じ行に添える。
 
     提出書類（このアプリが書いた記録）と、写しを 1 行ずつ並べていたころは、
@@ -1025,7 +1066,48 @@ def _files_tab(report: package_report.PackageReport) -> ft.Control:
     if is_aip:
         columns.append((t("保存用の写し"), 200))
     columns += [(t("ウイルス検査"), 90), (t("警告"), 120), ("", 40)]
-    return ft.Column([head, _table(columns, rows)], expand=True, spacing=0)
+
+    problem_indices = [i for i, p in enumerate(pairs) if package_report.is_problem_file(p.original)]
+    table_holder = ft.Container(_table(columns, rows), expand=True)
+    copy_notice = ft.Text("", size=11, color=ft.Colors.GREEN_700)
+
+    def _on_filter(e: ft.ControlEvent) -> None:
+        shown = [rows[i] for i in problem_indices] if e.control.value else rows
+        table_holder.content = _table(columns, shown)
+        table_holder.update()
+
+    def _on_copy_problems(_e: ft.ControlEvent) -> None:
+        if on_copy is not None:
+            on_copy(package_report.problem_rows_tsv(report))
+            copy_notice.value = t("要確認一覧をコピーしました（Excel やメールに貼り付けられます）")
+            copy_notice.update()
+
+    controls: list[ft.Control] = [head]
+    if problem_indices:
+        bar_items: list[ft.Control] = [
+            ft.Checkbox(
+                label=t("要確認のみ表示（{count} 件）", count=len(problem_indices)),
+                value=False,
+                on_change=_on_filter,
+            ),
+        ]
+        if on_copy is not None:
+            bar_items.append(
+                ft.OutlinedButton(
+                    t("要確認一覧をコピー"),
+                    icon=ft.Icons.CONTENT_COPY,
+                    on_click=_on_copy_problems,
+                )
+            )
+        bar_items.append(copy_notice)
+        controls.append(
+            ft.Container(
+                ft.Row(bar_items, spacing=10, wrap=True),
+                padding=ft.Padding.only(left=16, right=16, bottom=4),
+            )
+        )
+    controls.append(table_holder)
+    return ft.Column(controls, expand=True, spacing=0)
 
 
 def _empty(title: str, note: str = "") -> ft.Control:
@@ -1048,6 +1130,7 @@ def _tabs(
     report: package_report.PackageReport,
     raw_root: Path,
     on_show_sip: Callable[[], None] | None = None,
+    on_copy: Callable[[str], None] | None = None,
 ) -> ft.Control:
     return ft.Tabs(
         length=5,
@@ -1071,7 +1154,7 @@ def _tabs(
                         _overview_tab(report, on_show_sip),
                         _events_tab(report),
                         _workflow_tab(report),
-                        _files_tab(report),
+                        _files_tab(report, on_copy=on_copy),
                         _raw_browser(raw_root),
                     ],
                 ),
@@ -1104,7 +1187,12 @@ def _sip_banner(on_back: Callable[[], None]) -> ft.Control:
     )
 
 
-def build(root: Path, *, on_close: Callable[[], None]) -> ft.Control:
+def build(
+    root: Path,
+    *,
+    on_close: Callable[[], None],
+    on_copy: Callable[[str], None] | None = None,
+) -> ft.Control:
     """ビューアを組み立てて返す。
 
     AIP に受け入れ時（SIP）の提出書類が入っていれば、概要から SIP の画面に
@@ -1119,7 +1207,7 @@ def build(root: Path, *, on_close: Callable[[], None]) -> ft.Control:
     # 切り替えはボタンから（＝画面に載った後で）しか起きない。Flet 0.86 の
     # Control.page は載る前に読むと例外になるので、判定には使わない。
     def aip_view() -> list[ft.Control]:
-        return [_tabs(report, root, show_sip if submission_dir else None)]
+        return [_tabs(report, root, show_sip if submission_dir else None, on_copy=on_copy)]
 
     def show_aip() -> None:
         body.controls = aip_view()
@@ -1129,7 +1217,10 @@ def build(root: Path, *, on_close: Callable[[], None]) -> ft.Control:
         sip_report = package_report.read_submission(root)
         if sip_report is None or submission_dir is None:
             return
-        body.controls = [_sip_banner(show_aip), _tabs(sip_report, submission_dir)]
+        body.controls = [
+            _sip_banner(show_aip),
+            _tabs(sip_report, submission_dir, on_copy=on_copy),
+        ]
         body.update()
 
     body.controls = aip_view()
