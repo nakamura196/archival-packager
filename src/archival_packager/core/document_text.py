@@ -13,6 +13,8 @@ from __future__ import annotations
 
 import email
 import email.policy
+import html as _html
+import re
 import zipfile
 from pathlib import Path
 
@@ -21,6 +23,11 @@ from lxml import etree
 from .models import ScannedFile
 
 _SAFE_XML = etree.XMLParser(resolve_entities=False, load_dtd=False, no_network=True)
+_HTML_TAG_RE = re.compile(r"<[^>]+>")
+
+_W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+_A_NS = "http://schemas.openxmlformats.org/drawingml/2006/main"
+_S_NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
 
 _OOXML_SUFFIXES: frozenset[str] = frozenset({".docx", ".xlsx", ".pptx"})
 _OOXML_PUIDS: frozenset[str] = frozenset({"fmt/412", "fmt/214", "fmt/215"})
@@ -146,6 +153,29 @@ def pdf_text(path: Path, *, max_bytes: int) -> str | None:
     return joined or None
 
 
+def _extract_ooxml_member_text(member: str, root: etree._Element) -> list[str]:
+    """OOXML の 1 XML ファイルから段落・セル単位でテキストを取り出す。
+
+    Word や PowerPoint は、編集履歴や書式切替で 1 つのメールアドレスや電話番号を
+    複数の <w:t> / <a:t> に分断して保存することがある。タグごとに改行で繋ぐと
+    分断された PII を取りこぼすため、段落（<w:p> / <a:p>）やセル（<si>）単位で
+    連結してから改行する。
+    """
+    if member.startswith("word/"):
+        blocks = root.findall(f".//{{{_W_NS}}}p")
+        if blocks:
+            return [line for b in blocks if (line := "".join(b.itertext()).strip())]
+    elif member.startswith("ppt/"):
+        blocks = root.findall(f".//{{{_A_NS}}}p")
+        if blocks:
+            return [line for b in blocks if (line := "".join(b.itertext()).strip())]
+    elif member == "xl/sharedStrings.xml":
+        blocks = root.findall(f".//{{{_S_NS}}}si")
+        if blocks:
+            return [line for b in blocks if (line := "".join(b.itertext()).strip())]
+    return [t.strip() for t in root.itertext() if t and t.strip()]
+
+
 def ooxml_text(path: Path, *, max_bytes: int) -> str | None:
     """Word (.docx) / Excel (.xlsx) / PowerPoint (.pptx) から本文テキストを抽出する。
 
@@ -186,7 +216,7 @@ def ooxml_text(path: Path, *, max_bytes: int) -> str | None:
                     root = etree.fromstring(blob, _SAFE_XML)
                 except etree.XMLSyntaxError:
                     continue
-                text_chunks = [t.strip() for t in root.itertext() if t and t.strip()]
+                text_chunks = _extract_ooxml_member_text(member, root)
                 if text_chunks:
                     joined_part = "\n".join(text_chunks)
                     parts.append(joined_part)
@@ -198,8 +228,31 @@ def ooxml_text(path: Path, *, max_bytes: int) -> str | None:
     return joined or None
 
 
+def _decode_mail_part(part: email.message.Message) -> str:
+    """メールの 1 パートからテキストを取り出す。壊れた文字コードでもフォールバックする。"""
+    try:
+        content = part.get_content()
+        if isinstance(content, str):
+            return content
+    except Exception:  # noqa: BLE001
+        pass
+    payload = part.get_payload(decode=True)
+    if not isinstance(payload, bytes):
+        return ""
+    charset = part.get_content_charset()
+    for enc in (*(c for c in (charset,) if c), "utf-8", "iso-2022-jp", "cp932"):
+        try:
+            return payload.decode(enc)
+        except (LookupError, UnicodeDecodeError):
+            continue
+    return ""
+
+
 def eml_text(path: Path, *, max_bytes: int) -> str | None:
-    """RFC 5322 メール（.eml）からヘッダ（From/To/Cc/Subject）と本文テキストを抽出する。"""
+    """RFC 5322 メール（.eml）からヘッダ（From/To/Cc/Subject）と本文テキストを抽出する。
+
+    text/plain パートを優先し、HTML のみのメールの場合は text/html からタグを落として拾う。
+    """
     try:
         raw = path.read_bytes()[:max_bytes]
         msg = email.message_from_bytes(raw, policy=email.policy.default)
@@ -212,23 +265,24 @@ def eml_text(path: Path, *, max_bytes: int) -> str | None:
         if val:
             parts.append(f"{hdr}: {val}")
 
-    if msg.is_multipart():
-        for part in msg.walk():
-            if part.get_content_type() == "text/plain" and not part.get_filename():
-                try:
-                    content = part.get_content()
-                except Exception:  # noqa: BLE001
-                    continue
-                if isinstance(content, str) and content.strip():
-                    parts.append(content)
-    else:
-        if msg.get_content_type() == "text/plain":
-            try:
-                content = msg.get_content()
-                if isinstance(content, str) and content.strip():
-                    parts.append(content)
-            except Exception:  # noqa: BLE001
-                pass
+    plain_bodies: list[str] = []
+    html_bodies: list[str] = []
+    iter_parts = msg.walk() if msg.is_multipart() else [msg]
+    for part in iter_parts:
+        if part.is_multipart() or part.get_filename():
+            continue
+        ctype = part.get_content_type()
+        if ctype == "text/plain":
+            text = _decode_mail_part(part).strip()
+            if text:
+                plain_bodies.append(text)
+        elif ctype == "text/html":
+            text = _decode_mail_part(part).strip()
+            if text:
+                stripped = _html.unescape(_HTML_TAG_RE.sub(" ", text)).strip()
+                if stripped:
+                    html_bodies.append(stripped)
 
+    parts.extend(plain_bodies or html_bodies)
     joined = "\n".join(parts).strip()
     return joined[:max_bytes] or None

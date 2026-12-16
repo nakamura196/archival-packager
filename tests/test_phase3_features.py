@@ -335,6 +335,98 @@ class TestOfficeAndEmailPIIScan:
         assert "連絡.eml" in report_text
         assert any("1 ファイルは中身を読めず、走査できていません" in line for line in logs)
 
+    def test_split_xml_runs_and_japanese_html_emails_are_detected(self, tmp_path: Path):
+        """実物の Word/Excel/PowerPoint で起きるタグ分断や、ISO-2022-JP / HTML メールでも検出できること。"""
+        import base64
+        import zipfile
+
+        src = tmp_path / "in"
+        src.mkdir()
+
+        # Word: 1 つのメールアドレスが複数の <w:t> に分断された段落
+        with zipfile.ZipFile(src / "分断ワード.docx", "w") as zf:
+            zf.writestr(
+                "word/document.xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                "<w:body><w:p>"
+                "<w:r><w:t>hanako</w:t></w:r>"
+                "<w:r><w:t>@</w:t></w:r>"
+                "<w:r><w:t>example.jp</w:t></w:r>"
+                "</w:p></w:body></w:document>",
+            )
+
+        # Excel: 1 セル（<si>）内で書式切替により分断された電話番号
+        with zipfile.ZipFile(src / "分断エクセル.xlsx", "w") as zf:
+            zf.writestr(
+                "xl/sharedStrings.xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+                "<si><r><t>03-</t></r><r><t>9876-5432</t></r></si></sst>",
+            )
+
+        # PowerPoint: 1 段落（<a:p>）内で分断された郵便番号
+        with zipfile.ZipFile(src / "分断パワポ.pptx", "w") as zf:
+            zf.writestr(
+                "ppt/slides/slide1.xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"'
+                ' xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'
+                "<a:p><a:r><a:t>〒113</a:t></a:r><a:r><a:t>-0033</a:t></a:r></a:p></p:sld>",
+            )
+
+        # ISO-2022-JP + Base64 の日本語メール
+        iso_body = base64.b64encode("連絡先: 090-2222-3333".encode("iso-2022-jp")).decode("ascii")
+        (src / "日本語メール.eml").write_text(
+            "From: a@example.org\nContent-Type: text/plain; charset=iso-2022-jp\n"
+            f"Content-Transfer-Encoding: base64\n\n{iso_body}\n",
+            encoding="ascii",
+        )
+
+        # HTML のみのメール
+        (src / "htmlのみ.eml").write_text(
+            "Subject: HTML\nContent-Type: text/html; charset=utf-8\n\n"
+            "<html><body><p>お問い合わせ: html-user@example.com</p></body></html>\n",
+            encoding="utf-8",
+        )
+
+        out = tmp_path / "out"
+        out.mkdir()
+        res = sip_pipeline.run(
+            input_path=src,
+            output_parent=out,
+            metadata=SIPMetadata(identifier="REAL-1", title="実物相当テスト"),
+            options=SIPOptions(scan_pii=True),
+        )
+        assert res.pii_report_path is not None
+        report_text = res.pii_report_path.read_text(encoding="utf-8-sig")
+        for name in (
+            "分断ワード.docx",
+            "分断エクセル.xlsx",
+            "分断パワポ.pptx",
+            "日本語メール.eml",
+            "htmlのみ.eml",
+        ):
+            assert name in report_text, f"{name} の PII が検出されていない"
+
+        # 1,000 件規模の大量検出でもサマリが正確に集計されること
+        bulk_src = tmp_path / "bulk-in"
+        bulk_src.mkdir()
+        lines = "\n".join(f"user{i}@example.com" for i in range(1000))
+        (bulk_src / "大量名簿.txt").write_text(lines + "\n", encoding="utf-8")
+        bulk_out = tmp_path / "bulk-out"
+        bulk_out.mkdir()
+        bulk_sip = sip_pipeline.run(
+            input_path=bulk_src,
+            output_parent=bulk_out,
+            metadata=SIPMetadata(identifier="BULK-1", title="大量テスト"),
+            options=SIPOptions(scan_pii=True),
+        ).sip_path
+        rep = package_report.read(bulk_sip)
+        assert rep.pii_summary.total == 1000
+        assert rep.pii_summary.file_count == 1
+        assert rep.pii_summary.top_files == (("大量名簿.txt", 1000),)
+
     def test_cli_accepts_partial_split_and_local_fields(self, tmp_path: Path):
         """CLI からも --creator / --local / --partial-split が渡せること。"""
         from archival_packager import cli
