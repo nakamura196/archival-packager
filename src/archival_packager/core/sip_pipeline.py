@@ -39,7 +39,7 @@ from . import (
 from . import (
     scan as scan_mod,
 )
-from .aip_models import AgentKind, DerivativePurpose, Executor, PremisAgent
+from .aip_models import AgentKind, DerivativePurpose, DescriptiveMetadata, Executor, PremisAgent
 from .aip_pipeline import APP_AGENT_ID, APP_AGENT_NAME
 from .models import (
     ScannedFile,
@@ -146,9 +146,18 @@ def run(
         # 同じ記録を premis.xml と SIP の METS の 2 つの形で書く（core/sip_mets.py の冒頭）。
         collected = sip_premis.collect(files, provenance)
         docs.premis_xml = sip_premis.build(files, provenance, collected)
+        sip_descriptive = DescriptiveMetadata(
+            identifier=metadata.identifier or None,
+            title=metadata.title or None,
+            date=metadata.date_note or None,
+            description=metadata.scope_note or None,
+        )
         docs.sip_mets_xml = sip_mets.build(
-            *collected, sip_uuid=sip_mets.new_identifier(),
-            created=sip_premis.now_iso(), app_name=APP_AGENT_NAME,
+            *collected,
+            sip_uuid=sip_mets.new_identifier(),
+            created=sip_premis.now_iso(),
+            app_name=APP_AGENT_NAME,
+            descriptive=sip_descriptive if sip_descriptive.has_any else None,
         )
 
         progress("BagIt bag を組み立てています…" if options.make_bag else "SIP を組み立てています…")

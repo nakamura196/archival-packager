@@ -35,7 +35,7 @@ import uuid as _uuid
 from lxml import etree
 
 from . import mets, sip_premis
-from .aip_models import PremisAgent, PremisEvent
+from .aip_models import DescriptiveMetadata, PremisAgent, PremisEvent
 from .models import ScannedFile
 
 METS_NS = "http://www.loc.gov/METS/"
@@ -72,6 +72,7 @@ def build(
     sip_uuid: str,
     created: str,
     app_name: str,
+    descriptive: DescriptiveMetadata | None = None,
 ) -> bytes:
     """sip-mets.xml のバイト列。per_file と agents は sip_premis.collect() の結果。"""
     nsmap = {
@@ -87,6 +88,12 @@ def build(
         hdr, _m("agent"), ROLE="CREATOR", TYPE="OTHER", OTHERTYPE="SOFTWARE"
     )
     etree.SubElement(agent, _m("name")).text = app_name
+
+    # dmdSec（記述メタデータ）。METS スキーマ上 metsHdr の直後・amdSec の前に置く。
+    dmd_ids: list[str] = []
+    if descriptive is not None and descriptive.has_any:
+        mets._append_dmd_sec(root, descriptive, "dmdSec_whole")
+        dmd_ids.append("dmdSec_whole")
 
     by_id = {a.id: a for a in agents}
 
@@ -119,8 +126,12 @@ def build(
         loc = etree.SubElement(el, _m("FLocat"), LOCTYPE="OTHER", OTHERLOCTYPE="SYSTEM")
         loc.set(f"{{{XLINK_NS}}}href", f"objects/{f.relative_path}")
 
-    _append_struct_map(root, sip_uuid, [(f.relative_path, f"file-{n}")
-                                        for n, (f, _e) in enumerate(per_file, start=1)])
+    _append_struct_map(
+        root,
+        sip_uuid,
+        [(f.relative_path, f"file-{n}") for n, (f, _e) in enumerate(per_file, start=1)],
+        dmd_id=" ".join(dmd_ids) if dmd_ids else None,
+    )
 
     return etree.tostring(root, xml_declaration=True, encoding="UTF-8", pretty_print=True)
 
@@ -131,7 +142,11 @@ def _wrap(parent: etree._Element, mdtype: str) -> etree._Element:
 
 
 def _append_struct_map(
-    parent: etree._Element, label: str, entries: list[tuple[str, str]]
+    parent: etree._Element,
+    label: str,
+    entries: list[tuple[str, str]],
+    *,
+    dmd_id: str | None = None,
 ) -> None:
     """相対パスから入れ子の div を組む。並びは名前順（同じ入力から同じ METS）。
 
@@ -149,7 +164,10 @@ def _append_struct_map(
     struct_map = etree.SubElement(
         parent, _m("structMap"), TYPE="physical", LABEL=mets.STRUCT_MAP_LABEL
     )
-    outer = etree.SubElement(struct_map, _m("div"), TYPE=mets.DIV_DIRECTORY, LABEL=label)
+    outer_attrs = {"TYPE": mets.DIV_DIRECTORY, "LABEL": label}
+    if dmd_id:
+        outer_attrs["DMDID"] = dmd_id
+    outer = etree.SubElement(struct_map, _m("div"), **outer_attrs)
     top = etree.SubElement(outer, _m("div"), TYPE=mets.DIV_DIRECTORY, LABEL="objects")
     _render(top, tree)
 

@@ -261,11 +261,32 @@ def _tree_label(name: str, **style) -> ft.Text:
     )
 
 
+def _tree_indent(depth: int) -> list[ft.Control]:
+    """階層の深さに応じた縦ガイド線。
+
+    インデント幅だけでは「submissionDocumentation/ の中」と「同じ階層のファイル」の
+    区別が付きにくい（2026-11-27 研究会での指摘）。薄い縦線を 1 段ずつ置く。
+    """
+    return [
+        ft.Container(
+            width=18,
+            height=20,
+            border=ft.Border.only(
+                left=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)
+            ),
+            margin=ft.Margin.only(left=6),
+        )
+        for _ in range(depth)
+    ]
+
+
 def _raw_browser(root: Path) -> ft.Control:
     """従来の表示（左にツリー、右に中身）。XML や CSV を直接読みたいとき用。"""
     body = ft.Column(expand=True, scroll=ft.ScrollMode.AUTO, spacing=0)
     tree = ft.ListView(expand=True, spacing=0, padding=6)
     selected: dict[str, Path | None] = {"path": None}
+    entries = list(preview.walk(root))
+    collapsed: set[Path] = set()
 
     def show(path: Path, *, as_text: bool = False) -> None:
         selected["path"] = path
@@ -285,43 +306,80 @@ def _raw_browser(root: Path) -> ft.Control:
             body.controls.append(_text_view(path))
         body.update()
 
-    for entry in preview.walk(root):
-        if entry.is_dir:
-            row = ft.Row(
-                [
-                    ft.Icon(ft.Icons.FOLDER, size=14, color=ft.Colors.AMBER_700),
-                    _tree_label(entry.name, weight=ft.FontWeight.W_500),
-                ],
-                spacing=6,
-            )
-            tree.controls.append(
-                ft.Container(row, padding=ft.Padding.only(
-                    left=6 + entry.depth * 14, top=2, bottom=2))
-            )
-        else:
-            path = entry.path
+    def _is_hidden(path: Path) -> bool:
+        return any(parent in collapsed for parent in path.parents)
 
-            def _on_click(_e: ft.ControlEvent, p: Path = path) -> None:
-                show(p)
+    def render_tree(*, update: bool = False) -> None:
+        tree.controls.clear()
+        for entry in entries:
+            if _is_hidden(entry.path):
+                continue
+            guides = _tree_indent(entry.depth)
+            if entry.is_dir:
+                is_closed = entry.path in collapsed
 
-            row = ft.Row(
-                [
-                    ft.Icon(_icon_for(entry.name), size=14,
-                            color=ft.Colors.ON_SURFACE_VARIANT),
-                    _tree_label(entry.name, font_family=_MONO),
-                ],
-                spacing=6,
-            )
-            tree.controls.append(
-                ft.Container(
-                    row,
-                    padding=ft.Padding.only(
-                        left=6 + entry.depth * 14, top=2, bottom=2),
-                    on_click=_on_click,
-                    ink=True,
-                    border_radius=4,
+                def _toggle(_e: ft.ControlEvent, p: Path = entry.path) -> None:
+                    if p in collapsed:
+                        collapsed.remove(p)
+                    else:
+                        collapsed.add(p)
+                    render_tree(update=True)
+
+                row = ft.Row(
+                    [
+                        *guides,
+                        ft.Icon(
+                            ft.Icons.ARROW_RIGHT if is_closed else ft.Icons.ARROW_DROP_DOWN,
+                            size=16,
+                            color=ft.Colors.ON_SURFACE_VARIANT,
+                        ),
+                        ft.Icon(
+                            ft.Icons.FOLDER if is_closed else ft.Icons.FOLDER_OPEN,
+                            size=14,
+                            color=ft.Colors.AMBER_700,
+                        ),
+                        _tree_label(entry.name, weight=ft.FontWeight.W_500),
+                    ],
+                    spacing=4,
                 )
-            )
+                tree.controls.append(
+                    ft.Container(
+                        row,
+                        padding=ft.Padding.only(left=4, top=2, bottom=2),
+                        on_click=_toggle,
+                        ink=True,
+                        border_radius=4,
+                    )
+                )
+            else:
+                path = entry.path
+
+                def _on_click(_e: ft.ControlEvent, p: Path = path) -> None:
+                    show(p)
+
+                row = ft.Row(
+                    [
+                        *guides,
+                        ft.Container(width=16),  # フォルダの開閉三角と縦位置を揃える
+                        ft.Icon(_icon_for(entry.name), size=14,
+                                color=ft.Colors.ON_SURFACE_VARIANT),
+                        _tree_label(entry.name, font_family=_MONO),
+                    ],
+                    spacing=4,
+                )
+                tree.controls.append(
+                    ft.Container(
+                        row,
+                        padding=ft.Padding.only(left=4, top=2, bottom=2),
+                        on_click=_on_click,
+                        ink=True,
+                        border_radius=4,
+                    )
+                )
+        if update:
+            tree.update()
+
+    render_tree()
 
     body.controls.append(
         ft.Column(
@@ -557,6 +615,11 @@ def _overview_tab(
         ),
         ft.Divider(height=16),
         _pair(t("ID（整理番号）"), o.identifier),
+        _pair(t("年代"), o.date),
+        _pair(t("内容・範囲"), o.description),
+        *([_pair(t("作成者"), o.creator)] if o.creator else []),
+        *([_pair(t("言語"), o.language)] if o.language else []),
+        *([_pair(t("公開条件"), o.access_rights)] if o.access_rights else []),
         _pair(t("作成日時"), o.created),
         _pair(
             t("ファイル数"),

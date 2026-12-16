@@ -30,7 +30,7 @@ from pathlib import Path
 import flet as ft
 
 from .. import __version__, i18n
-from ..core import aip_pipeline, applog, clamav, sip_pipeline, sip_reader
+from ..core import aip_pipeline, applog, clamav, package_report, sip_pipeline, sip_reader
 from ..core.aip_models import AIPOptions, AIPPipelineError, AIPResult, DescriptiveMetadata
 from ..core.models import (
     SIPMetadata,
@@ -244,7 +244,7 @@ def main(page: ft.Page) -> None:
         return box
 
     make_bag = option_box(
-        t("BagIt 形式でまとめる"), False,
+        t("BagIt 形式でまとめる"), True,
         t("SIP を BagIt（受け渡しに広く使われる形式）にします。bagit.txt と manifest-sha256.txt が付き、"
           "受け取った側で中身が欠けていないか確かめられます。"),
     )
@@ -275,7 +275,7 @@ def main(page: ft.Page) -> None:
           "圧縮しないので、中のファイルのバイト列は変わりません。"),
     )
     normalize = option_box(
-        t("保存に向いた形式の写しも作る（AIP）"), True,
+        t("保存用の形式へ変換する（フォーマット変換・AIP）"), True,
         t("AIP を作るとき、画像を TIFF に、PostScript / EPS を PDF に変換した"
           "保存用の複製を加えます。元のファイルもそのまま残ります。"),
     )
@@ -314,6 +314,17 @@ def main(page: ft.Page) -> None:
     #: 選んだものが使えないときの理由。欄のすぐ下に赤で出す。
     input_note = ft.Text("", size=12, color=ft.Colors.ERROR, visible=False)
     output_note = ft.Text("", size=12, color=ft.Colors.ERROR, visible=False)
+    #: AIP 作成で選んだ SIP の概要と確認ボタン。AIP 作成へ移ったあとでも、
+    #: 直前の SIP に入力した内容をすぐ見返せるようにする（2026-11-27 研究会）。
+    sip_preview_body = ft.Column(spacing=2)
+    sip_preview_card = ft.Container(
+        sip_preview_body,
+        bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
+        border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+        border_radius=6,
+        padding=8,
+        visible=False,
+    )
 
     # FilePicker は「サービス」として page.services に登録し、選択結果は
     # コールバックではなく await の戻り値で受け取る（Flet 0.86 の API）。
@@ -344,6 +355,61 @@ def main(page: ft.Page) -> None:
         input_note.visible = bool(input_problem)
         output_note.value = output_problem
         output_note.visible = bool(output_problem)
+
+        # AIP 作成で有効な SIP が選ばれているときは、その概要と「中身を見る」を出す。
+        if (
+            mode.value == MODE_AIP
+            and state.input_path is not None
+            and not input_problem
+            and sip_reader.looks_like_sip(state.input_path)
+        ):
+            sip_rep = package_report.read(state.input_path)
+            ov = sip_rep.overview
+            preview_lines: list[ft.Control] = [
+                ft.Row(
+                    [
+                        ft.Text(
+                            ov.title or state.input_path.name,
+                            size=12,
+                            weight=ft.FontWeight.W_500,
+                            expand=True,
+                        ),
+                        ft.TextButton(
+                            t("SIP の中身を見る"),
+                            icon=ft.Icons.FIND_IN_PAGE_OUTLINED,
+                            on_click=lambda _e, p=state.input_path: state.open_viewer(p),
+                        ),
+                    ],
+                    spacing=4,
+                )
+            ]
+            meta_parts = [
+                part
+                for part in (
+                    f"ID: {ov.identifier}" if ov.identifier else "",
+                    ov.date,
+                    t("原本 {count} 件", count=ov.original_count) if ov.original_count else "",
+                )
+                if part
+            ]
+            if meta_parts:
+                preview_lines.append(
+                    ft.Text(" / ".join(meta_parts), size=11, color=ft.Colors.ON_SURFACE_VARIANT)
+                )
+            if ov.description:
+                preview_lines.append(
+                    ft.Text(
+                        ov.description,
+                        size=11,
+                        color=ft.Colors.ON_SURFACE_VARIANT,
+                        max_lines=2,
+                        overflow=ft.TextOverflow.ELLIPSIS,
+                    )
+                )
+            sip_preview_body.controls = preview_lines
+            sip_preview_card.visible = True
+        else:
+            sip_preview_card.visible = False
 
         run_button.disabled = bool(missing) or bool(input_problem or output_problem)
         # 区切りも訳の対象。日本語の中黒をそのまま英語に出すと読めない。
@@ -800,6 +866,7 @@ def main(page: ft.Page) -> None:
                 ft.Row([input_button, zip_button], wrap=True),
                 input_label,
                 input_note,
+                sip_preview_card,
             ),
             section(
                 t("出力先"),
@@ -987,7 +1054,7 @@ def main(page: ft.Page) -> None:
         steps = [
             t("(1) 左の「入力」に、いま作った SIP が入っています。"),
             t("(2) 左の「出力先」を確かめてください。"),
-            t("(3) 必要なら「オプション」で、保存に向いた形式の写しを作るかを選びます。"),
+            t("(3) 必要なら「オプション」で、保存用の形式へ変換するかを選びます。"),
             t("(4) 左下の「実行」を押すと、AIP を作り始めます。"),
         ]
         progress_log.controls.append(

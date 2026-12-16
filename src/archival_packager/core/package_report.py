@@ -29,6 +29,7 @@ METS_NS = "http://www.loc.gov/METS/"
 PREMIS_NS = "http://www.loc.gov/premis/v3"
 XLINK_NS = "http://www.w3.org/1999/xlink"
 DC_NS = "http://purl.org/dc/elements/1.1/"
+DCTERMS_NS = "http://purl.org/dc/terms/"
 
 #: PREMIS の eventType は英語で書く決まりなので、表示のときだけ日本語にする。
 EVENT_LABELS = {
@@ -90,6 +91,11 @@ class Overview:
     original_count: int = 0   # そのうち原本
     total_bytes: int = 0
     note: str = ""            # 読めなかったときの説明
+    date: str = ""            # 年代（dc:date / Date expression）
+    description: str = ""     # 内容・範囲（dc:description / Scope and content）
+    creator: str = ""         # 作成者（dc:creator / Archive Creator）
+    language: str = ""        # 言語（dc:language / Language of material）
+    access_rights: str = ""   # 公開条件（dcterms:accessRights / Conditions governing access）
 
 
 @dataclass(frozen=True)
@@ -220,11 +226,16 @@ def _read_mets(root: Path, mets_path: Path) -> PackageReport:
         created = hdr.get("CREATEDATE", "")
 
     # dmdSec（パッケージ全体）
-    title = identifier = ""
+    title = identifier = date = description = creator = language = access_rights = ""
     whole = doc.find("mets:dmdSec[@ID='dmdSec_whole']", namespaces=ns)
     if whole is not None:
         title = _text(whole, f".//{{{DC_NS}}}title")
         identifier = _text(whole, f".//{{{DC_NS}}}identifier")
+        date = _text(whole, f".//{{{DC_NS}}}date")
+        description = _text(whole, f".//{{{DC_NS}}}description")
+        creator = _text(whole, f".//{{{DC_NS}}}creator")
+        language = _text(whole, f".//{{{DC_NS}}}language")
+        access_rights = _text(whole, f".//{{{DCTERMS_NS}}}accessRights")
 
     # agent（event から参照される）
     agents: dict[str, str] = {}
@@ -300,6 +311,11 @@ def _read_mets(root: Path, mets_path: Path) -> PackageReport:
             file_count=len(files),
             original_count=sum(1 for f in files if f.use == "原本"),
             total_bytes=total,
+            date=date,
+            description=description,
+            creator=creator,
+            language=language,
+            access_rights=access_rights,
         ),
         events=events,
         files=files,
@@ -496,12 +512,17 @@ def _read_sip(root: Path, metadata: Path | None = None) -> PackageReport:
             )
         )
 
-    title = identifier = ""
-    description = _rows(metadata / "description.csv")
-    if description:
-        first = description[0]
+    title = identifier = date = description = creator = language = access_rights = ""
+    description_rows = _rows(metadata / "description.csv")
+    if description_rows:
+        first = description_rows[0]
         title = (first.get("Title") or "").strip()
         identifier = (first.get("Identifier") or "").strip()
+        date = (first.get("Date expression") or "").strip()
+        description = (first.get("Scope and content") or "").strip()
+        creator = (first.get("Archive Creator") or "").strip()
+        language = (first.get("Language of material (optional)") or "").strip()
+        access_rights = (first.get("Conditions governing access (optional)") or "").strip()
 
     note = "" if files else "技術インベントリ（formats.csv）が見つかりませんでした"
     events = _sip_events(metadata / "premis.xml")
@@ -519,6 +540,11 @@ def _read_sip(root: Path, metadata: Path | None = None) -> PackageReport:
             original_count=len(files),
             total_bytes=total,
             note=note,
+            date=date,
+            description=description,
+            creator=creator,
+            language=language,
+            access_rights=access_rights,
         ),
         files=files,
         events=events,

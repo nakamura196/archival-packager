@@ -151,7 +151,11 @@ TEXTS: dict[str, str] = {
     "ファイル名の使えない記号を置き換える（元の名前は accession.csv に残ります）":
         "Replace characters that cannot be used in file names (the original names are kept in accession.csv)",
     "できたものを 1 つの ZIP にまとめる（圧縮なし）": "Put the result in a single ZIP (no compression)",
-    "保存に向いた形式の写しも作る（AIP）": "Also make copies in preservation formats (AIP)",
+    "作成者": "Creator",
+    "言語": "Language",
+    "公開条件": "Access conditions",
+    "SIP の中身を見る": "Inspect this SIP",
+    "保存用の形式へ変換する（フォーマット変換・AIP）": "Convert to preservation formats (AIP)",
     "SIP を BagIt（受け渡しに広く使われる形式）にします。bagit.txt と manifest-sha256.txt が付き、"
     "受け取った側で中身が欠けていないか確かめられます。":
         "Packages the SIP in BagIt, a widely used format for handing over files. "
@@ -634,8 +638,8 @@ TEXTS: dict[str, str] = {
         "(1) \"Input\" on the left now holds the SIP you just made.",
     "(2) 左の「出力先」を確かめてください。":
         "(2) Check \"Destination\" on the left.",
-    "(3) 必要なら「オプション」で、保存に向いた形式の写しを作るかを選びます。":
-        "(3) If needed, choose under \"Options\" whether to also make preservation-format copies.",
+    "(3) 必要なら「オプション」で、保存用の形式へ変換するかを選びます。":
+        "(3) If needed, choose under \"Options\" whether to convert files to preservation formats.",
     "(4) 左下の「実行」を押すと、AIP を作り始めます。":
         "(4) Press \"Run\" at the bottom left to start building the AIP.",
     "進み具合は、ここに表示されます。": "Progress will appear here.",

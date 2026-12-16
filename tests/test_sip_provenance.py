@@ -332,6 +332,39 @@ class TestSIPWritesMets:
         assert outer.get("LABEL") == doc.get("OBJID")
         assert sorted(p for p, _ in mets.physical_item_paths(doc)) == ["a.txt", "文書/b&c.txt"]
 
+    def test_sip_mets_includes_descriptive_metadata(self, source, tmp_path, monkeypatch):
+        """SIP の METS にも手入力した記述メタデータ（dmdSec）が入ること。
+
+        2026-11-27 の研究会で「SIP の METS にディスクリプションが無い」と指摘された。
+        dmdSec を追加し、structMap の外側 div から DMDID で参照し、公式スキーマにも適合させる。
+        """
+        monkeypatch.setattr(sip_premis, "now_iso", lambda: SIP_TIME)
+        out = tmp_path / "sip-dmd"
+        out.mkdir()
+        sip = sip_pipeline.run(
+            input_path=source,
+            output_parent=out,
+            metadata=SIPMetadata(
+                identifier="2026-移管",
+                title="総務課文書",
+                date_note="2025年度",
+                scope_note="総務課の一般文書",
+            ),
+            options=SIPOptions(),
+        ).sip_path
+        doc = self.mets_of(sip)
+        schema = etree.XMLSchema(etree.parse(str(SCHEMAS / "mets-with-premis.xsd")))
+        assert schema.validate(doc), schema.error_log
+        mns = {"mets": sip_mets.METS_NS, "dc": mets.DC_NS}
+        dmd = doc.find("mets:dmdSec[@ID='dmdSec_whole']", mns)
+        assert dmd is not None
+        assert dmd.findtext(".//dc:title", namespaces=mns) == "総務課文書"
+        assert dmd.findtext(".//dc:identifier", namespaces=mns) == "2026-移管"
+        assert dmd.findtext(".//dc:date", namespaces=mns) == "2025年度"
+        assert dmd.findtext(".//dc:description", namespaces=mns) == "総務課の一般文書"
+        outer = doc.find("mets:structMap/mets:div", mns)
+        assert outer.get("DMDID") == "dmdSec_whole"
+
     def test_bag_also_has_mets(self, source, tmp_path, monkeypatch):
         sip = make_sip(source, tmp_path, monkeypatch, make_bag=True)
         assert self.mets_of(sip, "data").get("OBJID")
