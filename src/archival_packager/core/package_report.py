@@ -30,6 +30,7 @@ PREMIS_NS = "http://www.loc.gov/premis/v3"
 XLINK_NS = "http://www.w3.org/1999/xlink"
 DC_NS = "http://purl.org/dc/elements/1.1/"
 DCTERMS_NS = "http://purl.org/dc/terms/"
+LOCAL_NS = "https://ap.ldas.jp/ns/local-metadata/1"
 
 #: PREMIS の eventType は英語で書く決まりなので、表示のときだけ日本語にする。
 EVENT_LABELS = {
@@ -96,6 +97,7 @@ class Overview:
     creator: str = ""         # 作成者（dc:creator / Archive Creator）
     language: str = ""        # 言語（dc:language / Language of material）
     access_rights: str = ""   # 公開条件（dcterms:accessRights / Conditions governing access）
+    local_fields: tuple[tuple[str, str], ...] = ()  # (表示名, 値) の独自メタデータ
 
 
 @dataclass(frozen=True)
@@ -225,7 +227,7 @@ def _read_mets(root: Path, mets_path: Path) -> PackageReport:
     if hdr is not None:
         created = hdr.get("CREATEDATE", "")
 
-    # dmdSec（パッケージ全体）
+    # dmdSec（パッケージ全体：DC と機関独自の OTHER）
     title = identifier = date = description = creator = language = access_rights = ""
     whole = doc.find("mets:dmdSec[@ID='dmdSec_whole']", namespaces=ns)
     if whole is not None:
@@ -236,6 +238,15 @@ def _read_mets(root: Path, mets_path: Path) -> PackageReport:
         creator = _text(whole, f".//{{{DC_NS}}}creator")
         language = _text(whole, f".//{{{DC_NS}}}language")
         access_rights = _text(whole, f".//{{{DCTERMS_NS}}}accessRights")
+
+    local_fields: list[tuple[str, str]] = []
+    local_sec = doc.find("mets:dmdSec[@ID='dmdSec_local']", namespaces=ns)
+    if local_sec is not None:
+        for field_el in local_sec.iterfind(f".//{{{LOCAL_NS}}}field"):
+            val = (field_el.text or "").strip()
+            lbl = (field_el.get("label") or field_el.get("key") or "").strip()
+            if lbl and val:
+                local_fields.append((lbl, val))
 
     # agent（event から参照される）
     agents: dict[str, str] = {}
@@ -316,6 +327,7 @@ def _read_mets(root: Path, mets_path: Path) -> PackageReport:
             creator=creator,
             language=language,
             access_rights=access_rights,
+            local_fields=tuple(local_fields),
         ),
         events=events,
         files=files,
@@ -524,6 +536,13 @@ def _read_sip(root: Path, metadata: Path | None = None) -> PackageReport:
         language = (first.get("Language of material (optional)") or "").strip()
         access_rights = (first.get("Conditions governing access (optional)") or "").strip()
 
+    local_fields: list[tuple[str, str]] = []
+    for row in _rows(metadata / "local-metadata.csv"):
+        val = (row.get("値") or "").strip()
+        lbl = (row.get("ラベル") or row.get("キー") or "").strip()
+        if lbl and val:
+            local_fields.append((lbl, val))
+
     note = "" if files else "技術インベントリ（formats.csv）が見つかりませんでした"
     events = _sip_events(metadata / "premis.xml")
     summary = _summarize(files, events)
@@ -545,6 +564,7 @@ def _read_sip(root: Path, metadata: Path | None = None) -> PackageReport:
             creator=creator,
             language=language,
             access_rights=access_rights,
+            local_fields=tuple(local_fields),
         ),
         files=files,
         events=events,

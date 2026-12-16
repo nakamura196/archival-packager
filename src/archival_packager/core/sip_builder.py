@@ -83,6 +83,8 @@ class SubmissionDocs:
     report_html: str
     arrangement_map_csv: str | None = None
     pii_csv: str | None = None
+    #: 機関独自の key-value メタデータ（local-metadata.csv）。値があるときだけ書く。
+    local_metadata_csv: str | None = None
     #: AtoM の csv:import に渡す CSV。既定を空にしてあるのは、この引数を
     #: 知らない既存の呼び出し（テストを含む）をそのまま通すため。
     #: 空なら atom-import.csv 自体を作らない。
@@ -245,6 +247,8 @@ def _write_submission_docs(subdoc: Path, docs: SubmissionDocs) -> dict[str, Path
         out["arrangement_map"] = arrangement
     if pii := _write_optional_csv(docs.pii_csv, "pii-report.csv", subdoc):
         out["pii_report"] = pii
+    if local_meta := _write_optional_csv(docs.local_metadata_csv, "local-metadata.csv", subdoc):
+        out["local_metadata"] = local_meta
     return out
 
 

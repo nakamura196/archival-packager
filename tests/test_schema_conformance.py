@@ -200,6 +200,35 @@ class TestGeneratedMETSValidates:
             "validation イベントを含む METS が適合しない:\n" + _explain(mets_schema)
         )
 
+    def test_local_metadata_dmdsec_validates(self, mets_schema):
+        """機関独自の key-value（MDTYPE="OTHER"）を別 dmdSec で足しても公式スキーマに適合すること。"""
+        from archival_packager.core.models import LocalField
+
+        desc = DescriptiveMetadata(
+            title="独自項目あり",
+            identifier="AP-1",
+            local_fields=(
+                LocalField(key="original_record_id", value="B01-2025-001", label="元の番号"),
+                LocalField(key="note", value="記号 & < > \" 入り", label="備考"),
+            ),
+        )
+        doc = build([a_file("objects/a.pdf", "u7")], descriptive=desc)
+        assert mets_schema.validate(doc), (
+            "独自メタデータを含む METS が適合しない:\n" + _explain(mets_schema)
+        )
+
+    def test_local_metadata_only_validates(self, mets_schema):
+        """DC 項目が空で独自項目だけのときも、公式スキーマに適合すること。"""
+        from archival_packager.core.models import LocalField
+
+        desc = DescriptiveMetadata(
+            local_fields=(LocalField(key="original_record_id", value="B01-2025-002"),),
+        )
+        doc = build([a_file("objects/a.pdf", "u8")], descriptive=desc)
+        assert mets_schema.validate(doc), (
+            "独自メタデータのみの METS が適合しない:\n" + _explain(mets_schema)
+        )
+
 
 class TestEmbeddedPREMISValidates:
     """METS の中に埋めた PREMIS を、PREMIS 単体としても検証する。

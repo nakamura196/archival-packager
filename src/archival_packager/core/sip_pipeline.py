@@ -149,8 +149,12 @@ def run(
         sip_descriptive = DescriptiveMetadata(
             identifier=metadata.identifier or None,
             title=metadata.title or None,
+            creator=metadata.creator or None,
             date=metadata.date_note or None,
             description=metadata.scope_note or None,
+            language=metadata.language or None,
+            access_rights=metadata.access_rights or None,
+            local_fields=metadata.local_fields,
         )
         docs.sip_mets_xml = sip_mets.build(
             *collected,
@@ -528,6 +532,7 @@ def _build_documents(
         ),
         arrangement_map_csv=arrangement_map,
         pii_csv=spreadsheets.pii_report(files) if options.scan_pii else None,
+        local_metadata_csv=spreadsheets.local_metadata(metadata),
     )
 
 

@@ -42,6 +42,7 @@ from lxml import etree
 from . import sip_premis
 from .aip_models import AIPFile, AIPPipelineError, DescriptiveMetadata, PremisAgent
 from .checksums import sha256_of
+from .models import LocalField
 
 _SUBDOC_CANDIDATES = (
     "data/metadata/submissionDocumentation",
@@ -119,6 +120,15 @@ def read(sip_root: Path, *, is_bag: bool | None = None) -> ParsedSIP:
         description_csv = subdoc / "description.csv"
         if description_csv.is_file():
             descriptive = _parse_description_csv(_read_text(description_csv))
+
+        local_csv = subdoc / "local-metadata.csv"
+        if local_csv.is_file():
+            local_fields = _parse_local_metadata_csv(_read_text(local_csv))
+            if local_fields:
+                descriptive = DescriptiveMetadata.merge(
+                    DescriptiveMetadata(local_fields=local_fields),
+                    descriptive,
+                )
 
         metadata_csv = _first_existing_file(
             [subdoc / "metadata.csv", subdoc.parent / "metadata.csv"]
@@ -291,6 +301,33 @@ def _parse_description_csv(text: str) -> DescriptiveMetadata | None:
         access_rights=at("Conditions governing access (optional)"),
     )
     return d if d.has_any else None
+
+
+def _parse_local_metadata_csv(text: str) -> tuple[LocalField, ...]:
+    """local-metadata.csv（キー, ラベル, 値）を読む。"""
+    rows = _rows(text)
+    if len(rows) < 2:
+        return ()
+    header = rows[0]
+
+    def col(name: str) -> int | None:
+        try:
+            return header.index(name)
+        except ValueError:
+            return None
+
+    i_key, i_label, i_val = col("キー"), col("ラベル"), col("値")
+    if i_key is None or i_val is None:
+        return ()
+
+    out: list[LocalField] = []
+    for fields in rows[1:]:
+        key = fields[i_key].strip() if i_key < len(fields) else ""
+        val = fields[i_val].strip() if i_val < len(fields) else ""
+        label = fields[i_label].strip() if i_label is not None and i_label < len(fields) else ""
+        if key and val:
+            out.append(LocalField(key=key, value=val, label=label))
+    return tuple(out)
 
 
 def _objects_relative(filename: str) -> str | None:

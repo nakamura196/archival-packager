@@ -13,14 +13,27 @@ from enum import Enum
 from pathlib import Path
 
 
+@dataclass(frozen=True, slots=True)
+class LocalField:
+    """機関独自の記述メタデータ 1 件（METS では MDTYPE="OTHER" に書き出す）。"""
+
+    key: str  # 機械名（例: original_record_id）
+    value: str  # 値（例: B01-2025-00123）
+    label: str = ""  # 人間向けの表示名（空なら key を使う）
+
+
 @dataclass(slots=True)
 class SIPMetadata:
-    """記述メタデータ。記述スプレッドシートに事前入力される。"""
+    """記述メタデータ。記述スプレッドシートと METS に書き出される。"""
 
     identifier: str  # 資料群/移管の識別子（例: 2026-移管-総務課）
     title: str  # タイトル（必須）
     scope_note: str = ""  # 内容・範囲（scope and content）
     date_note: str = ""  # 年代（例: 2024–2025）
+    creator: str = ""  # 作成者（dc:creator / Archive Creator）
+    language: str = ""  # 言語（dc:language / Language of material）
+    access_rights: str = ""  # 公開条件（dcterms:accessRights / Conditions governing access）
+    local_fields: tuple[LocalField, ...] = ()  # 機関独自の key-value（MDTYPE="OTHER"）
 
 
 @dataclass(slots=True)

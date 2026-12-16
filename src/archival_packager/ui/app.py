@@ -30,9 +30,18 @@ from pathlib import Path
 import flet as ft
 
 from .. import __version__, i18n
-from ..core import aip_pipeline, applog, clamav, package_report, sip_pipeline, sip_reader
+from ..core import (
+    aip_pipeline,
+    applog,
+    clamav,
+    metadata_template,
+    package_report,
+    sip_pipeline,
+    sip_reader,
+)
 from ..core.aip_models import AIPOptions, AIPPipelineError, AIPResult, DescriptiveMetadata
 from ..core.models import (
+    LocalField,
     SIPMetadata,
     SIPOptions,
     SIPPipelineError,
@@ -40,7 +49,7 @@ from ..core.models import (
     is_same_or_inside,
 )
 from ..i18n import t
-from . import about, messages, rules, viewer
+from . import about, messages, rules, settings, viewer
 from . import platform as plat
 
 MODE_SIP = "sip"
@@ -204,11 +213,118 @@ def main(page: ft.Page) -> None:
         label=t("内容・範囲"), multiline=True, min_lines=2, max_lines=4, dense=True
     )
     date_note = ft.TextField(label=t("年代"), hint_text=t("例: 2024–2025"), dense=True)
+    creator_field = ft.TextField(
+        label=t("作成者"), hint_text=t("例: 総務課"), dense=True, visible=False
+    )
+    language_field = ft.TextField(
+        label=t("言語"), hint_text=t("例: ja"), dense=True, visible=False
+    )
+    access_rights_field = ft.TextField(
+        label=t("公開条件"), hint_text=t("例: 30年間非公開"), dense=True, visible=False
+    )
+    optional_dc_controls: dict[str, ft.TextField] = {
+        "creator": creator_field,
+        "language": language_field,
+        "access_rights": access_rights_field,
+    }
     archivist = ft.TextField(
         label=t("担当者名"),
         hint_text=t("処理の記録（PREMIS）に、作業した人として残ります"),
         dense=True,
     )
+
+    # テンプレート別の独自項目（METS の OTHER へ出力）と、その場限りの自由追加項目
+    tmpl_cfg = metadata_template.load()
+    template_dd = ft.Dropdown(
+        label=t("テンプレート"),
+        value=tmpl_cfg.default_id,
+        options=[
+            ft.DropdownOption(key=tmpl.id, text=tmpl.name) for tmpl in tmpl_cfg.templates
+        ],
+        dense=True,
+        text_size=12,
+    )
+    template_local_col = ft.Column(spacing=6)
+    template_local_inputs: list[tuple[metadata_template.TemplateField, ft.TextField]] = []
+    custom_local_col = ft.Column(spacing=6)
+    custom_local_inputs: list[tuple[ft.TextField, ft.TextField]] = []
+
+    def add_custom_local_row(_e: ft.ControlEvent | None = None) -> None:
+        k_in = ft.TextField(label=t("キー"), hint_text="original_id", dense=True, width=120)
+        v_in = ft.TextField(label=t("値"), dense=True, expand=True)
+        pair = (k_in, v_in)
+        custom_local_inputs.append(pair)
+        row_ctrl = ft.Row(spacing=4)
+
+        def _remove(_ev: ft.ControlEvent) -> None:
+            if pair in custom_local_inputs:
+                custom_local_inputs.remove(pair)
+            if row_ctrl in custom_local_col.controls:
+                custom_local_col.controls.remove(row_ctrl)
+            if state.on_page:
+                custom_local_col.update()
+
+        row_ctrl.controls = [
+            k_in,
+            v_in,
+            ft.IconButton(
+                ft.Icons.CLOSE,
+                icon_size=16,
+                tooltip=t("削除"),
+                on_click=_remove,
+            ),
+        ]
+        custom_local_col.controls.append(row_ctrl)
+        if state.on_page:
+            custom_local_col.update()
+
+    def apply_template(template_id: str | None = None, *, update: bool = False) -> None:
+        nonlocal tmpl_cfg
+        tmpl = tmpl_cfg.get(template_id or template_dd.value)
+        for key, ctrl in optional_dc_controls.items():
+            ctrl.visible = key in tmpl.dc_fields
+        template_local_inputs.clear()
+        template_local_col.controls.clear()
+        for f in tmpl.local_fields:
+            tf = ft.TextField(
+                label=f.label,
+                hint_text=f.hint or None,
+                dense=True,
+            )
+            template_local_inputs.append((f, tf))
+            template_local_col.controls.append(tf)
+        if update and state.on_page:
+            left.update()
+
+    def reload_templates() -> None:
+        nonlocal tmpl_cfg
+        tmpl_cfg = metadata_template.load()
+        template_dd.options = [
+            ft.DropdownOption(key=tmpl.id, text=tmpl.name) for tmpl in tmpl_cfg.templates
+        ]
+        valid_ids = {tmpl.id for tmpl in tmpl_cfg.templates}
+        if template_dd.value not in valid_ids:
+            template_dd.value = tmpl_cfg.default_id
+        apply_template(template_dd.value, update=True)
+
+    template_dd.on_select = lambda _e: apply_template(template_dd.value, update=True)
+    apply_template(tmpl_cfg.default_id, update=False)
+
+    def collect_local_fields() -> tuple[LocalField, ...]:
+        out: list[LocalField] = []
+        seen: set[str] = set()
+        for f, tf in template_local_inputs:
+            val = (tf.value or "").strip()
+            if val and f.key not in seen:
+                seen.add(f.key)
+                out.append(LocalField(key=f.key, value=val, label=f.label))
+        for k_in, v_in in custom_local_inputs:
+            k = (k_in.value or "").strip()
+            v = (v_in.value or "").strip()
+            if k and v and k not in seen:
+                seen.add(k)
+                out.append(LocalField(key=k, value=v, label=k))
+        return tuple(out)
 
     # ------------------------------------------------------------------
     # オプション
@@ -639,6 +755,7 @@ def main(page: ft.Page) -> None:
             selected = mode.value
 
             sip_result: SIPResult | None = None
+            local_fields = collect_local_fields()
             if selected in (MODE_SIP, MODE_FULL):
                 sip_result = sip_pipeline.run(
                     input_path=state.input_path,
@@ -648,6 +765,10 @@ def main(page: ft.Page) -> None:
                         title=title.value or "",
                         scope_note=scope_note.value or "",
                         date_note=date_note.value or "",
+                        creator=creator_field.value or "",
+                        language=language_field.value or "",
+                        access_rights=access_rights_field.value or "",
+                        local_fields=local_fields,
                     ),
                     options=SIPOptions(
                         make_bag=make_bag.value,
@@ -676,8 +797,12 @@ def main(page: ft.Page) -> None:
                         descriptive=DescriptiveMetadata(
                             identifier=identifier.value or None,
                             title=title.value or None,
+                            creator=creator_field.value or None,
                             description=scope_note.value or None,
                             date=date_note.value or None,
+                            language=language_field.value or None,
+                            access_rights=access_rights_field.value or None,
+                            local_fields=local_fields,
                         ),
                     ),
                     progress=log,
@@ -842,7 +967,22 @@ def main(page: ft.Page) -> None:
     )
 
     metadata_section = section(
-        t("資料の説明"), metadata_note, title, identifier, date_note, scope_note, archivist
+        t("資料の説明"),
+        metadata_note, title, identifier,
+        date_note,
+        scope_note,
+        archivist,
+        template_dd,
+        creator_field,
+        language_field,
+        access_rights_field,
+        template_local_col,
+        custom_local_col,
+        ft.TextButton(
+            t("独自項目を追加（METS の OTHER）"),
+            icon=ft.Icons.ADD,
+            on_click=add_custom_local_row,
+        ),
     )
     virus_section = section(t("ウイルス定義ファイル"), virus_db_status, virus_db_button)
 
@@ -1032,8 +1172,14 @@ def main(page: ft.Page) -> None:
 
     def open_rules(_e: ft.ControlEvent | None = None) -> None:
         # 処理中かどうかは進捗のバーで見る（worker の finally で必ず消える）。
-        shell.content = rules.build(on_close=close_viewer,
-                                    is_busy=lambda: bool(progress_bar.visible))
+        shell.content = rules.build(
+            on_close=close_viewer,
+            is_busy=lambda: bool(progress_bar.visible),
+        )
+        shell.update()
+
+    def open_settings(_e: ft.ControlEvent | None = None) -> None:
+        shell.content = settings.build(on_close=close_viewer, on_saved=reload_templates)
         shell.update()
 
     state.open_viewer = open_viewer
@@ -1144,6 +1290,11 @@ def main(page: ft.Page) -> None:
                     icon=ft.Icons.RULE,
                     tooltip=t("AIP を作るときの変換の規則を見る・足す"),
                     on_click=open_rules,
+                ),
+                ft.IconButton(
+                    ft.Icons.SETTINGS_OUTLINED,
+                    tooltip=t("設定（メタデータ・テンプレート）"),
+                    on_click=open_settings,
                 ),
                 ft.IconButton(
                     ft.Icons.INFO_OUTLINE,

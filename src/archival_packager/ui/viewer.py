@@ -620,6 +620,7 @@ def _overview_tab(
         *([_pair(t("作成者"), o.creator)] if o.creator else []),
         *([_pair(t("言語"), o.language)] if o.language else []),
         *([_pair(t("公開条件"), o.access_rights)] if o.access_rights else []),
+        *[_pair(lbl, val) for lbl, val in o.local_fields],
         _pair(t("作成日時"), o.created),
         _pair(
             t("ファイル数"),

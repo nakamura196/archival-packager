@@ -91,9 +91,12 @@ def build(
 
     # dmdSec（記述メタデータ）。METS スキーマ上 metsHdr の直後・amdSec の前に置く。
     dmd_ids: list[str] = []
-    if descriptive is not None and descriptive.has_any:
+    if descriptive is not None and descriptive.has_dc:
         mets._append_dmd_sec(root, descriptive, "dmdSec_whole")
         dmd_ids.append("dmdSec_whole")
+    if descriptive is not None and descriptive.has_local:
+        mets._append_local_dmd_sec(root, descriptive.local_fields, "dmdSec_local")
+        dmd_ids.append("dmdSec_local")
 
     by_id = {a.id: a for a in agents}
 

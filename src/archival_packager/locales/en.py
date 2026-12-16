@@ -645,4 +645,51 @@ TEXTS: dict[str, str] = {
     "進み具合は、ここに表示されます。": "Progress will appear here.",
     "出力先を確かめてから「実行」を押すと、AIP を作ります":
         "Check the destination, then press \"Run\" to build the AIP",
+    # メタデータ・テンプレートと設定画面
+    "例: 総務課": "e.g. General Affairs Division",
+    "例: ja": "e.g. en",
+    "例: 30年間非公開": "e.g. Restricted for 30 years",
+    "テンプレート": "Template",
+    "キー": "Key",
+    "値": "Value",
+    "削除": "Remove",
+    "独自項目を追加（METS の OTHER）": "Add local field (METS OTHER)",
+    "設定（メタデータ・テンプレート）": "Settings (Metadata templates)",
+    "作成者（dc:creator）": "Creator (dc:creator)",
+    "言語（dc:language）": "Language (dc:language)",
+    "公開条件（dcterms:accessRights）": "Access conditions (dcterms:accessRights)",
+    "起動時に使う既定テンプレート": "Default template on startup",
+    "編集するテンプレート": "Template to edit",
+    "テンプレート ID（英数字・ハイフン・アンダースコア）":
+        "Template ID (letters, numbers, hyphen, underscore)",
+    "テンプレート名": "Template name",
+    "キー（英数字）": "Key (alphanumeric)",
+    "表示名": "Label",
+    "入力例（任意）": "Hint (optional)",
+    "この項目を削除": "Remove this field",
+    "このテンプレートを削除": "Delete this template",
+    "新しいテンプレート {n}": "New template {n}",
+    "元の番号（原課レコード番号など）": "Original ID (e.g. agency record number)",
+    "新しいテンプレートを作成しました。編集後に「保存」を押してください。":
+        "Created a new template. Click Save after editing.",
+    "テンプレートを削除しました。「保存」を押すと確定します。":
+        "Template removed. Click Save to apply.",
+    "テンプレート ID は英数字・ハイフン・アンダースコアで入力してください。":
+        "Template ID must use only letters, numbers, hyphens, or underscores.",
+    "テンプレート名を入力してください。": "Enter a template name.",
+    "キー「{key}」は英数字・ハイフン・アンダースコアで入力してください。":
+        "Key \"{key}\" must use only letters, numbers, hyphens, or underscores.",
+    "保存しました: {path}": "Saved: {path}",
+    "追加表示する標準項目（Dublin Core / 他システム連携向け）":
+        "Additional standard fields (Dublin Core / for interoperability)",
+    "機関独自の項目（METS の OTHER に出力）":
+        "Institution-specific fields (written to METS OTHER)",
+    "独自項目を追加": "Add local field",
+    "基本項目は Dublin Core に揃え、機関独自の項目（原課レコード番号など）だけを"
+    "追加テンプレートとして管理します。":
+        "Standard fields follow Dublin Core; institution-specific fields "
+        "(such as agency record IDs) are managed as templates and written to METS OTHER.",
+    "新しいテンプレートを作る": "New template",
+    "保存": "Save",
+    "設定ファイルの場所を開く": "Open settings folder",
 }
