@@ -146,12 +146,15 @@ def _whole_values(files: list[ScannedFile], metadata: SIPMetadata) -> list[str]:
     values = [""] * len(ATOM_HEADERS)
     values[1] = metadata.identifier or metadata.title
     values[2] = metadata.title
+    values[3] = metadata.creator
     values[4] = metadata.date_note
     values[5] = start_date
     values[6] = end_date
     values[7] = ATOM_LEVEL_WHOLE
     values[8] = f"{len(files)} digital files ({_byte_string(files)})"
     values[9] = metadata.scope_note or _format_summary(files)
+    values[15] = metadata.access_rights
+    values[17] = metadata.language
     return values
 
 
@@ -239,6 +242,24 @@ def accession(files: list[ScannedFile]) -> str:
             ]
         )
     return _to_csv(rows)
+
+
+def local_metadata(metadata: SIPMetadata) -> str | None:
+    """機関独自の key-value メタデータ（値がある行のみ）。
+
+    description.csv の 26 列（変更不可）とは分け、独自項目があるときだけ
+    local-metadata.csv を作る。0 件なら None（ファイル自体を作らない）。
+    """
+    rows: list[list[str]] = []
+    for f in metadata.local_fields:
+        k = f.key.strip()
+        v = f.value.strip()
+        if not k or not v:
+            continue
+        rows.append([k, f.label.strip() or k, v])
+    if not rows:
+        return None
+    return _to_csv([["キー", "ラベル", "値"], *rows])
 
 
 def pii_report(files: list[ScannedFile]) -> str | None:

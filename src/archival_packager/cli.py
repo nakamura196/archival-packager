@@ -55,7 +55,7 @@ from .core import (
     zip_io,
 )
 from .core.aip_models import AIPOptions, AIPPipelineError
-from .core.models import SIPMetadata, SIPOptions, SIPPipelineError
+from .core.models import LocalField, SIPMetadata, SIPOptions, SIPPipelineError
 
 PROG = "archival-packager"
 
@@ -182,6 +182,16 @@ def build_parser() -> _Parser:
     sip.add_argument("--title", metavar="TITLE", help="【必須】タイトル")
     sip.add_argument("--scope-note", default="", metavar="TEXT", help="内容・範囲（任意）")
     sip.add_argument("--date-note", default="", metavar="TEXT", help="年代（例: 2024–2025、任意）")
+    sip.add_argument("--creator", default="", metavar="TEXT", help="作成者（dc:creator、任意）")
+    sip.add_argument("--language", default="", metavar="CODE", help="言語（dc:language、任意）")
+    sip.add_argument(
+        "--access-rights", default="", metavar="TEXT",
+        help="公開条件（dcterms:accessRights、任意）",
+    )
+    sip.add_argument(
+        "--local", action="append", default=[], metavar="KEY=VALUE",
+        help="機関独自のメタデータ（METS の OTHER へ出力。複数指定可）",
+    )
     sip.add_argument("--bag", action="store_true", help="BagIt bag として梱包する")
     sip.add_argument("--scan-pii", action="store_true", help="個人情報の候補を走査する")
     sip.add_argument("--virus-scan", action="store_true", help="ウイルス検査を行う（定義 DB が要る）")
@@ -193,6 +203,10 @@ def build_parser() -> _Parser:
     sip.add_argument(
         "--prior-accession", metavar="CSV",
         help="前回の accession.csv。指定すると配列前後の対応表を出す",
+    )
+    sip.add_argument(
+        "--partial-split", action="store_true",
+        help="分割・一部切り出しとして突合する（残りの元ファイルを欠落扱いにしない）",
     )
     _add_common(sip)
 
@@ -334,16 +348,28 @@ def _cmd_sip(args: argparse.Namespace, reporter: _Reporter) -> int:
     options = SIPOptions(
         make_bag=args.bag,
         prior_accession_path=prior,
+        partial_split=args.partial_split,
         scan_pii=args.scan_pii,
         scan_virus=args.virus_scan,
         sanitize_filenames=args.sanitize_filenames,
         serialize_zip=args.zip,
     )
+    local_fields: list[LocalField] = []
+    for raw_pair in args.local:
+        if "=" not in raw_pair:
+            raise _UsageError(f"--local は KEY=VALUE の形で指定してください: {raw_pair}")
+        k, v = raw_pair.split("=", 1)
+        if k.strip() and v.strip():
+            local_fields.append(LocalField(key=k.strip(), value=v.strip(), label=k.strip()))
     metadata = SIPMetadata(
         identifier=args.identifier,
         title=args.title,
         scope_note=args.scope_note,
         date_note=args.date_note,
+        creator=args.creator,
+        language=args.language,
+        access_rights=args.access_rights,
+        local_fields=tuple(local_fields),
     )
 
     try:

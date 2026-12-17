@@ -151,7 +151,11 @@ TEXTS: dict[str, str] = {
     "ファイル名の使えない記号を置き換える（元の名前は accession.csv に残ります）":
         "Replace characters that cannot be used in file names (the original names are kept in accession.csv)",
     "できたものを 1 つの ZIP にまとめる（圧縮なし）": "Put the result in a single ZIP (no compression)",
-    "保存に向いた形式の写しも作る（AIP）": "Also make copies in preservation formats (AIP)",
+    "作成者": "Creator",
+    "言語": "Language",
+    "公開条件": "Access conditions",
+    "SIP の中身を見る": "Inspect this SIP",
+    "保存用の形式へ変換する（フォーマット変換・AIP）": "Convert to preservation formats (AIP)",
     "SIP を BagIt（受け渡しに広く使われる形式）にします。bagit.txt と manifest-sha256.txt が付き、"
     "受け取った側で中身が欠けていないか確かめられます。":
         "Packages the SIP in BagIt, a widely used format for handing over files. "
@@ -634,11 +638,77 @@ TEXTS: dict[str, str] = {
         "(1) \"Input\" on the left now holds the SIP you just made.",
     "(2) 左の「出力先」を確かめてください。":
         "(2) Check \"Destination\" on the left.",
-    "(3) 必要なら「オプション」で、保存に向いた形式の写しを作るかを選びます。":
-        "(3) If needed, choose under \"Options\" whether to also make preservation-format copies.",
+    "(3) 必要なら「オプション」で、保存用の形式へ変換するかを選びます。":
+        "(3) If needed, choose under \"Options\" whether to convert files to preservation formats.",
     "(4) 左下の「実行」を押すと、AIP を作り始めます。":
         "(4) Press \"Run\" at the bottom left to start building the AIP.",
     "進み具合は、ここに表示されます。": "Progress will appear here.",
     "出力先を確かめてから「実行」を押すと、AIP を作ります":
         "Check the destination, then press \"Run\" to build the AIP",
+    # メタデータ・テンプレートと設定画面
+    "例: 総務課": "e.g. General Affairs Division",
+    "例: ja": "e.g. en",
+    "例: 30年間非公開": "e.g. Restricted for 30 years",
+    "テンプレート": "Template",
+    "キー": "Key",
+    "値": "Value",
+    "削除": "Remove",
+    "独自項目を追加（METS の OTHER）": "Add local field (METS OTHER)",
+    "設定（メタデータ・テンプレート）": "Settings (Metadata templates)",
+    "作成者（dc:creator）": "Creator (dc:creator)",
+    "言語（dc:language）": "Language (dc:language)",
+    "公開条件（dcterms:accessRights）": "Access conditions (dcterms:accessRights)",
+    "起動時に使う既定テンプレート": "Default template on startup",
+    "編集するテンプレート": "Template to edit",
+    "テンプレート ID（英数字・ハイフン・アンダースコア）":
+        "Template ID (letters, numbers, hyphen, underscore)",
+    "テンプレート名": "Template name",
+    "キー（英数字）": "Key (alphanumeric)",
+    "表示名": "Label",
+    "入力例（任意）": "Hint (optional)",
+    "この項目を削除": "Remove this field",
+    "このテンプレートを削除": "Delete this template",
+    "新しいテンプレート {n}": "New template {n}",
+    "元の番号（原課レコード番号など）": "Original ID (e.g. agency record number)",
+    "新しいテンプレートを作成しました。編集後に「保存」を押してください。":
+        "Created a new template. Click Save after editing.",
+    "テンプレートを削除しました。「保存」を押すと確定します。":
+        "Template removed. Click Save to apply.",
+    "テンプレート ID は英数字・ハイフン・アンダースコアで入力してください。":
+        "Template ID must use only letters, numbers, hyphens, or underscores.",
+    "テンプレート名を入力してください。": "Enter a template name.",
+    "キー「{key}」は英数字・ハイフン・アンダースコアで入力してください。":
+        "Key \"{key}\" must use only letters, numbers, hyphens, or underscores.",
+    "保存しました: {path}": "Saved: {path}",
+    "追加表示する標準項目（Dublin Core / 他システム連携向け）":
+        "Additional standard fields (Dublin Core / for interoperability)",
+    "機関独自の項目（METS の OTHER に出力）":
+        "Institution-specific fields (written to METS OTHER)",
+    "独自項目を追加": "Add local field",
+    "基本項目は Dublin Core に揃え、機関独自の項目（原課レコード番号など）だけを"
+    "追加テンプレートとして管理します。":
+        "Standard fields follow Dublin Core; institution-specific fields "
+        "(such as agency record IDs) are managed as templates and written to METS OTHER.",
+    "新しいテンプレートを作る": "New template",
+    "保存": "Save",
+    "設定ファイルの場所を開く": "Open settings folder",
+    # Phase 3: 分割・再編成、PII サマリ、要確認フィルタ
+    "分割・一部切り出しとして突合する（残りを欠落扱いにしない）":
+        "Treat as partial split (do not flag remaining files as missing)",
+    "個人情報の候補: {total} 件（{files} ファイル）":
+        "Possible personal information: {total} hits across {files} files",
+    "内訳: {kinds}": "Breakdown: {kinds}",
+    "検出の多いファイル（上位 {count} 件）": "Files with most hits (top {count})",
+    "要確認のみ表示（{count} 件）": "Show items needing review only ({count})",
+    "要確認一覧をコピー": "Copy review list",
+    "要確認一覧をコピーしました（Excel やメールに貼り付けられます）":
+        "Copied review list (ready to paste into Excel or email)",
+    "選択を外す": "Clear selection",
+    "分割抽出の照合: {matched} 件が一致（元受入の残り {others} 件は他パッケージ扱い）":
+        "Partial split check: {matched} matched ({others} remaining files treated as split)",
+    "メールアドレス": "Email address",
+    "電話番号": "Phone number",
+    "マイナンバー": "My Number",
+    "クレジットカード番号": "Credit card number",
+    "郵便番号": "Postal code",
 }

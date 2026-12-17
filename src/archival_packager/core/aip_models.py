@@ -13,6 +13,8 @@ from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
 
+from .models import LocalField
+
 # --------------------------------------------------------------------------
 # 入力 / オプション
 # --------------------------------------------------------------------------
@@ -56,10 +58,11 @@ class DescriptiveMetadata:
     extent: str | None = None  # -> dcterms:extent（Extent and medium）
     language: str | None = None  # -> dc:language
     access_rights: str | None = None  # -> dcterms:accessRights
+    local_fields: tuple[LocalField, ...] = ()  # -> dmdSec (MDTYPE="OTHER")
 
     @property
-    def has_any(self) -> bool:
-        """出すべき値が 1 つでもあるか（無ければ dmdSec を作らない）。"""
+    def has_dc(self) -> bool:
+        """Dublin Core の値が 1 つでもあるか。"""
         return any(
             v
             for v in (
@@ -68,11 +71,21 @@ class DescriptiveMetadata:
             )
         )
 
+    @property
+    def has_local(self) -> bool:
+        """値のある独自メタデータ項目が 1 つでもあるか。"""
+        return any(f.key.strip() and f.value.strip() for f in self.local_fields)
+
+    @property
+    def has_any(self) -> bool:
+        """出すべき値が 1 つでもあるか（無ければ dmdSec を作らない）。"""
+        return self.has_dc or self.has_local
+
     @staticmethod
     def merge(
         user: DescriptiveMetadata | None, inherited: DescriptiveMetadata | None
     ) -> DescriptiveMetadata | None:
-        """GUI 入力を優先し、空欄は description.csv 継承値で埋める。"""
+        """GUI 入力を優先し、空欄は description.csv / local-metadata.csv 継承値で埋める。"""
         if user is None and inherited is None:
             return None
 
@@ -81,6 +94,18 @@ class DescriptiveMetadata:
 
         u = user or DescriptiveMetadata()
         i = inherited or DescriptiveMetadata()
+
+        # 独自項目はキー単位でマージ（user 側を優先し、inherited にしかないキーを補う）。
+        merged_local: list[LocalField] = []
+        seen_keys: set[str] = set()
+        for f in (*u.local_fields, *i.local_fields):
+            k = f.key.strip()
+            v = f.value.strip()
+            if not k or not v or k in seen_keys:
+                continue
+            seen_keys.add(k)
+            merged_local.append(LocalField(key=k, value=v, label=f.label.strip()))
+
         merged = DescriptiveMetadata(
             identifier=pick(u.identifier, i.identifier),
             title=pick(u.title, i.title),
@@ -90,6 +115,7 @@ class DescriptiveMetadata:
             extent=pick(u.extent, i.extent),
             language=pick(u.language, i.language),
             access_rights=pick(u.access_rights, i.access_rights),
+            local_fields=tuple(merged_local),
         )
         return merged if merged.has_any else None
 
@@ -266,6 +292,9 @@ class AIPFile:
 
     # metadata.csv の該当行から継承する file 単位の記述メタデータ
     descriptive: DescriptiveMetadata | None = None
+    #: 分割・再編成時に元受入 SIP のファイルと一致した場合の、元 SIP の UUID。
+    #: 新規追加ファイル（未突合）には付けない。
+    source_sip_uuid: str | None = None
 
     derivatives: list[Derivative] = field(default_factory=list)
     events: list[PremisEvent] = field(default_factory=list)

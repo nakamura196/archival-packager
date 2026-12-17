@@ -63,6 +63,7 @@ from typing import BinaryIO
 from lxml import etree
 
 from .aip_models import AgentKind, AIPFile, DescriptiveMetadata, PremisAgent, PremisEvent
+from .models import LocalField
 
 #: 親要素を受け取って新しい子要素を返すもの（`_NestedWriter` が使う）。
 _Factory = Callable[[etree._Element], etree._Element]
@@ -75,6 +76,7 @@ XLINK_NS = "http://www.w3.org/1999/xlink"
 XSI_NS = "http://www.w3.org/2001/XMLSchema-instance"
 DC_NS = "http://purl.org/dc/elements/1.1/"
 DCTERMS_NS = "http://purl.org/dc/terms/"
+LOCAL_NS = "https://ap.ldas.jp/ns/local-metadata/1"
 
 NSMAP = {
     "mets": METS_NS,
@@ -296,13 +298,19 @@ def write_mets(
     )
     sink.flush(holder)
 
-    # dmdSec。SIP 全体と file 単位の両方。
-    whole_dmd_id = "dmdSec_whole"
-    has_whole_dmd = descriptive is not None and descriptive.has_any
-    if has_whole_dmd:
+    # dmdSec。SIP 全体（DC と機関独自の OTHER）および file 単位。
+    whole_dmd_ids: list[str] = []
+    if descriptive is not None and descriptive.has_dc:
         holder = sink.holder()
-        _append_dmd_sec(holder, descriptive, whole_dmd_id)
+        _append_dmd_sec(holder, descriptive, "dmdSec_whole")
         sink.flush(holder)
+        whole_dmd_ids.append("dmdSec_whole")
+    if descriptive is not None and descriptive.has_local:
+        holder = sink.holder()
+        _append_local_dmd_sec(holder, descriptive.local_fields, "dmdSec_local")
+        sink.flush(holder)
+        whole_dmd_ids.append("dmdSec_local")
+    whole_dmd_attr = " ".join(whole_dmd_ids) if whole_dmd_ids else None
 
     # structMap で使うため、file 単位の dmdSec の ID だけは覚えておく。
     # 記述メタデータを持つファイルは通常ごく一部なので、常駐しても小さい。
@@ -334,8 +342,9 @@ def write_mets(
             format_name=f.format_name,
             puid=f.puid,
             original_name=f.relative_path,
-            related_uuid=None,
-            relationship_subtype=None,
+            related_uuid=f.source_sip_uuid,
+            relationship_type="structural" if f.source_sip_uuid else None,
+            relationship_subtype="is part of" if f.source_sip_uuid else None,
             events=f.events,
             agent_kinds=agent_kinds,
         )
@@ -365,7 +374,7 @@ def write_mets(
     _write_struct_map(
         sink,
         files,
-        whole_dmd_id if has_whole_dmd else None,
+        whole_dmd_attr,
         file_dmd_ids,
         package_name or aip_uuid,
     )
@@ -396,11 +405,15 @@ def _build_mets_in_memory(
         root, _q(METS_NS, "metsHdr"), CREATEDATE=created_iso, RECORDSTATUS="complete"
     )
 
-    # dmdSec。SIP 全体と file 単位の両方。
-    whole_dmd_id = "dmdSec_whole"
-    has_whole_dmd = descriptive is not None and descriptive.has_any
-    if has_whole_dmd:
-        _append_dmd_sec(root, descriptive, whole_dmd_id)
+    # dmdSec。SIP 全体（DC と機関独自の OTHER）および file 単位。
+    whole_dmd_ids: list[str] = []
+    if descriptive is not None and descriptive.has_dc:
+        _append_dmd_sec(root, descriptive, "dmdSec_whole")
+        whole_dmd_ids.append("dmdSec_whole")
+    if descriptive is not None and descriptive.has_local:
+        _append_local_dmd_sec(root, descriptive.local_fields, "dmdSec_local")
+        whole_dmd_ids.append("dmdSec_local")
+    whole_dmd_attr = " ".join(whole_dmd_ids) if whole_dmd_ids else None
 
     file_dmd_ids: dict[str, str] = {}
     for n, f in enumerate(files):
@@ -426,8 +439,9 @@ def _build_mets_in_memory(
             format_name=f.format_name,
             puid=f.puid,
             original_name=f.relative_path,
-            related_uuid=None,
-            relationship_subtype=None,
+            related_uuid=f.source_sip_uuid,
+            relationship_type="structural" if f.source_sip_uuid else None,
+            relationship_subtype="is part of" if f.source_sip_uuid else None,
             events=f.events,
             agent_kinds=agent_kinds,
         )
@@ -497,7 +511,7 @@ def _build_mets_in_memory(
     _append_struct_map(
         root,
         files,
-        whole_dmd_id if has_whole_dmd else None,
+        whole_dmd_attr,
         file_dmd_ids,
         package_name or aip_uuid,
     )
@@ -536,6 +550,33 @@ def _append_dmd_sec(parent: etree._Element, d: DescriptiveMetadata, dmd_id: str)
             etree.SubElement(dublincore, _q(ns, tag)).text = value
 
 
+def _append_local_dmd_sec(
+    parent: etree._Element, fields: tuple[LocalField, ...], dmd_id: str
+) -> None:
+    """機関独自の key-value メタデータを MDTYPE="OTHER" の dmdSec に書き出す。
+
+    Dublin Core の dmdSec に独自タグを混ぜると公式スキーマ検証に落ちるため、
+    Archivematica と同じく MDTYPE="OTHER" の別 dmdSec に分離する。
+    """
+    dmd = etree.SubElement(parent, _q(METS_NS, "dmdSec"), ID=dmd_id)
+    wrap = etree.SubElement(
+        dmd, _q(METS_NS, "mdWrap"), MDTYPE="OTHER", OTHERMDTYPE="LOCAL"
+    )
+    xml_data = etree.SubElement(wrap, _q(METS_NS, "xmlData"))
+    container = etree.SubElement(
+        xml_data, _q(LOCAL_NS, "metadata"), nsmap={"local": LOCAL_NS}
+    )
+    for f in fields:
+        k = f.key.strip()
+        v = f.value.strip()
+        if not k or not v:
+            continue
+        attrs = {"key": k}
+        if f.label.strip():
+            attrs["label"] = f.label.strip()
+        etree.SubElement(container, _q(LOCAL_NS, "field"), **attrs).text = v
+
+
 # --------------------------------------------------------------------------
 # amdSec / PREMIS
 # --------------------------------------------------------------------------
@@ -566,6 +607,7 @@ def _append_object_amd_sec(
     relationship_subtype: str | None,
     events: list[PremisEvent],
     agent_kinds: dict[str, AgentKind],
+    relationship_type: str | None = "derivation",
 ) -> None:
     """1 オブジェクト（原本 or 派生物）の amdSec。"""
     amd = etree.SubElement(parent, _q(METS_NS, "amdSec"), ID=adm_id)
@@ -580,6 +622,7 @@ def _append_object_amd_sec(
         puid=puid,
         original_name=original_name,
         related_uuid=related_uuid,
+        relationship_type=relationship_type,
         relationship_subtype=relationship_subtype,
     )
 
@@ -607,6 +650,7 @@ def _append_object(
     original_name: str | None,
     related_uuid: str | None,
     relationship_subtype: str | None,
+    relationship_type: str | None = "derivation",
 ) -> None:
     obj = etree.SubElement(parent, _q(PREMIS_NS, "object"))
     obj.set(_q(XSI_NS, "type"), "premis:file")
@@ -636,7 +680,9 @@ def _append_object(
 
     if related_uuid and relationship_subtype:
         rel = etree.SubElement(obj, _q(PREMIS_NS, "relationship"))
-        etree.SubElement(rel, _q(PREMIS_NS, "relationshipType")).text = "derivation"
+        etree.SubElement(rel, _q(PREMIS_NS, "relationshipType")).text = (
+            relationship_type or "derivation"
+        )
         etree.SubElement(rel, _q(PREMIS_NS, "relationshipSubType")).text = relationship_subtype
         related = etree.SubElement(rel, _q(PREMIS_NS, "relatedObjectIdentifier"))
         etree.SubElement(related, _q(PREMIS_NS, "relatedObjectIdentifierType")).text = "UUID"

@@ -314,3 +314,54 @@ class TestPackageContentsViews:
         assert wide > narrow
         (capped,) = viewer._column_widths([["h"], ["長" * 200]])
         assert capped == viewer._CELL_MAX_WIDTH
+
+    def test_bagit_option_is_enabled_by_default_in_gui(self):
+        """GUI では BagIt 梱包を既定でオンにする（2026-11-27 研究会での指摘）。"""
+        import flet as ft
+
+        _, found = TestRunButtonBecomesPressable()._screen()
+        bag_cb = next(
+            c for c in found
+            if isinstance(c, ft.Checkbox) and c.data == "BagIt 形式でまとめる"
+        )
+        assert bag_cb.value is True
+
+    def test_overview_shows_date_and_description(self, tmp_path):
+        """ビューアの「概要」に、手入力した年代と内容・範囲も表示されること。"""
+        import flet as ft
+
+        from archival_packager.core import sip_pipeline
+        from archival_packager.core.models import SIPMetadata, SIPOptions
+        from archival_packager.ui import viewer
+
+        src = tmp_path / "in"
+        src.mkdir()
+        (src / "a.txt").write_text("hello\n", encoding="utf-8")
+        out = tmp_path / "out"
+        out.mkdir()
+        sip = sip_pipeline.run(
+            input_path=src,
+            output_parent=out,
+            metadata=SIPMetadata(
+                identifier="ID-2026",
+                title="勤務状況",
+                date_note="2026年9月",
+                scope_note="9月の勤務表一式",
+            ),
+            options=SIPOptions(),
+        ).sip_path
+
+        texts: list[str] = []
+        stack = [viewer.build(sip, on_close=lambda: None)]
+        while stack:
+            c = stack.pop()
+            if isinstance(c, ft.Text) and c.value:
+                texts.append(c.value)
+            for attr in ("controls", "content", "tabs"):
+                child = getattr(c, attr, None)
+                if isinstance(child, list):
+                    stack.extend(child)
+                elif child is not None:
+                    stack.append(child)
+        assert "2026年9月" in texts
+        assert "9月の勤務表一式" in texts

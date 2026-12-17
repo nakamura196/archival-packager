@@ -29,6 +29,8 @@ METS_NS = "http://www.loc.gov/METS/"
 PREMIS_NS = "http://www.loc.gov/premis/v3"
 XLINK_NS = "http://www.w3.org/1999/xlink"
 DC_NS = "http://purl.org/dc/elements/1.1/"
+DCTERMS_NS = "http://purl.org/dc/terms/"
+LOCAL_NS = "https://ap.ldas.jp/ns/local-metadata/1"
 
 #: PREMIS の eventType は英語で書く決まりなので、表示のときだけ日本語にする。
 EVENT_LABELS = {
@@ -90,6 +92,12 @@ class Overview:
     original_count: int = 0   # そのうち原本
     total_bytes: int = 0
     note: str = ""            # 読めなかったときの説明
+    date: str = ""            # 年代（dc:date / Date expression）
+    description: str = ""     # 内容・範囲（dc:description / Scope and content）
+    creator: str = ""         # 作成者（dc:creator / Archive Creator）
+    language: str = ""        # 言語（dc:language / Language of material）
+    access_rights: str = ""   # 公開条件（dcterms:accessRights / Conditions governing access）
+    local_fields: tuple[tuple[str, str], ...] = ()  # (表示名, 値) の独自メタデータ
 
 
 @dataclass(frozen=True)
@@ -146,6 +154,16 @@ class Summary:
 
 
 @dataclass(frozen=True)
+class PIISummary:
+    """pii-report.csv の集計。大量検出時に全体像を掴むためのサマリ。"""
+
+    total: int = 0
+    file_count: int = 0
+    by_kind: tuple[tuple[str, int], ...] = ()
+    top_files: tuple[tuple[str, int], ...] = ()
+
+
+@dataclass(frozen=True)
 class PackageReport:
     root: Path
     overview: Overview
@@ -153,6 +171,7 @@ class PackageReport:
     files: list[FileRow] = field(default_factory=list)
     summary: Summary = field(default_factory=Summary)
     mets_path: Path | None = None
+    pii_summary: PIISummary = field(default_factory=PIISummary)
 
 
 def find_mets(root: Path) -> Path | None:
@@ -219,12 +238,26 @@ def _read_mets(root: Path, mets_path: Path) -> PackageReport:
     if hdr is not None:
         created = hdr.get("CREATEDATE", "")
 
-    # dmdSec（パッケージ全体）
-    title = identifier = ""
+    # dmdSec（パッケージ全体：DC と機関独自の OTHER）
+    title = identifier = date = description = creator = language = access_rights = ""
     whole = doc.find("mets:dmdSec[@ID='dmdSec_whole']", namespaces=ns)
     if whole is not None:
         title = _text(whole, f".//{{{DC_NS}}}title")
         identifier = _text(whole, f".//{{{DC_NS}}}identifier")
+        date = _text(whole, f".//{{{DC_NS}}}date")
+        description = _text(whole, f".//{{{DC_NS}}}description")
+        creator = _text(whole, f".//{{{DC_NS}}}creator")
+        language = _text(whole, f".//{{{DC_NS}}}language")
+        access_rights = _text(whole, f".//{{{DCTERMS_NS}}}accessRights")
+
+    local_fields: list[tuple[str, str]] = []
+    local_sec = doc.find("mets:dmdSec[@ID='dmdSec_local']", namespaces=ns)
+    if local_sec is not None:
+        for field_el in local_sec.iterfind(f".//{{{LOCAL_NS}}}field"):
+            val = (field_el.text or "").strip()
+            lbl = (field_el.get("label") or field_el.get("key") or "").strip()
+            if lbl and val:
+                local_fields.append((lbl, val))
 
     # agent（event から参照される）
     agents: dict[str, str] = {}
@@ -288,6 +321,7 @@ def _read_mets(root: Path, mets_path: Path) -> PackageReport:
 
     events.sort(key=lambda e: e.date_time)
     files = _merge_inherited_csv(root, files)
+    pii_summary = _read_pii_summary(submission_dir(root) or _find_metadata_dir(root))
 
     return PackageReport(
         root=root,
@@ -300,10 +334,17 @@ def _read_mets(root: Path, mets_path: Path) -> PackageReport:
             file_count=len(files),
             original_count=sum(1 for f in files if f.use == "原本"),
             total_bytes=total,
+            date=date,
+            description=description,
+            creator=creator,
+            language=language,
+            access_rights=access_rights,
+            local_fields=tuple(local_fields),
         ),
         events=events,
         files=files,
         mets_path=mets_path,
+        pii_summary=pii_summary,
     )
 
 
@@ -496,12 +537,24 @@ def _read_sip(root: Path, metadata: Path | None = None) -> PackageReport:
             )
         )
 
-    title = identifier = ""
-    description = _rows(metadata / "description.csv")
-    if description:
-        first = description[0]
+    title = identifier = date = description = creator = language = access_rights = ""
+    description_rows = _rows(metadata / "description.csv")
+    if description_rows:
+        first = description_rows[0]
         title = (first.get("Title") or "").strip()
         identifier = (first.get("Identifier") or "").strip()
+        date = (first.get("Date expression") or "").strip()
+        description = (first.get("Scope and content") or "").strip()
+        creator = (first.get("Archive Creator") or "").strip()
+        language = (first.get("Language of material (optional)") or "").strip()
+        access_rights = (first.get("Conditions governing access (optional)") or "").strip()
+
+    local_fields: list[tuple[str, str]] = []
+    for row in _rows(metadata / "local-metadata.csv"):
+        val = (row.get("値") or "").strip()
+        lbl = (row.get("ラベル") or row.get("キー") or "").strip()
+        if lbl and val:
+            local_fields.append((lbl, val))
 
     note = "" if files else "技術インベントリ（formats.csv）が見つかりませんでした"
     events = _sip_events(metadata / "premis.xml")
@@ -519,10 +572,63 @@ def _read_sip(root: Path, metadata: Path | None = None) -> PackageReport:
             original_count=len(files),
             total_bytes=total,
             note=note,
+            date=date,
+            description=description,
+            creator=creator,
+            language=language,
+            access_rights=access_rights,
+            local_fields=tuple(local_fields),
         ),
         files=files,
         events=events,
+        pii_summary=_read_pii_summary(metadata),
     )
+
+
+def _read_pii_summary(metadata: Path | None, *, top_n: int = 20) -> PIISummary:
+    """pii-report.csv を集計して種別ごと・ファイルごとの件数サマリを返す。"""
+    if metadata is None:
+        return PIISummary()
+    rows = _rows(metadata / "pii-report.csv")
+    if not rows:
+        return PIISummary()
+    by_kind: dict[str, int] = {}
+    by_file: dict[str, int] = {}
+    for row in rows:
+        kind = (row.get("種別") or "").strip() or "unknown"
+        rel = (row.get("相対パス") or "").strip()
+        by_kind[kind] = by_kind.get(kind, 0) + 1
+        if rel:
+            by_file[rel] = by_file.get(rel, 0) + 1
+    sorted_kinds = tuple(sorted(by_kind.items(), key=lambda kv: (-kv[1], kv[0])))
+    sorted_files = tuple(sorted(by_file.items(), key=lambda kv: (-kv[1], kv[0]))[:top_n])
+    return PIISummary(
+        total=len(rows),
+        file_count=len(by_file),
+        by_kind=sorted_kinds,
+        top_files=sorted_files,
+    )
+
+
+def is_problem_file(f: FileRow) -> bool:
+    """原課への確認・差戻し対象になる問題があるファイルか。"""
+    unidentified = not f.puid and f.format_name in ("", "unknown")
+    has_warning = bool(f.warning and f.warning not in ("", "-", "なし"))
+    has_virus = bool(f.virus and f.virus.startswith("検出:"))
+    return unidentified or has_warning or has_virus
+
+
+def problem_rows_tsv(report: PackageReport) -> str:
+    """要確認ファイルだけを集めた TSV（メールや Excel にそのまま貼れる差戻し一覧）。"""
+    lines = ["ファイル\t形式\tPRONOM\tウイルス検査\t警告"]
+    for pair in conversions(report):
+        f = pair.original
+        if not is_problem_file(f):
+            continue
+        path = f.path.split("objects/", 1)[-1] if f.path.startswith("objects/") else f.path
+        fmt = f.format_name if f.format_name not in ("", "unknown") else "不明"
+        lines.append("\t".join((path, fmt, f.puid or "-", f.virus or "-", f.warning or "-")))
+    return "\n".join(lines) + "\n"
 
 
 def _sip_events(path: Path) -> list[EventRow]:
