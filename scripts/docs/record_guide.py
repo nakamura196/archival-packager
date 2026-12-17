@@ -393,7 +393,8 @@ def record(lang: str, scene: str, entries: list[dict], picks: list[Path],
     print(f"  {lang}/{scene}.mp4")
 
 
-def mux(webm: Path, lead: float, clips: list[Path], starts: list[float], out: Path) -> None:
+def mux(webm: Path, lead: float, clips: list[Path], starts: list[float], out: Path,
+        crf: int = 24) -> None:
     """声を各手順の始まりの時刻に置き、動画に重ねる。"""
     args = ["ffmpeg", "-loglevel", "error", "-y", "-ss", f"{lead:.3f}", "-i", str(webm)]
     for c in clips:
@@ -409,7 +410,7 @@ def mux(webm: Path, lead: float, clips: list[Path], starts: list[float], out: Pa
              + ";[0:v]tpad=stop_mode=clone:stop_duration=30[vout]")
     args += [
         "-filter_complex", graph, "-map", "[vout]", "-map", "[aout]",
-        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "24", "-preset", "slow",
+        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", str(crf), "-preset", "slow",
         "-c:a", "aac", "-b:a", "128k", "-shortest", "-movflags", "+faststart", str(out),
     ]
     subprocess.run(args, check=True)

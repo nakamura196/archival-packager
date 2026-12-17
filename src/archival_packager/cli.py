@@ -38,6 +38,7 @@ import argparse
 import json
 import platform
 import sys
+import tempfile
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
@@ -48,12 +49,14 @@ from .core import (
     bundled,
     clamav,
     conversion_registry,
+    dip,
     jhove,
     package_report,
     rule_table,
     sip_pipeline,
     zip_io,
 )
+from .core import publish as publishing
 from .core.aip_models import AIPOptions, AIPPipelineError
 from .core.models import LocalField, SIPMetadata, SIPOptions, SIPPipelineError
 
@@ -225,6 +228,29 @@ def build_parser() -> _Parser:
     inspect.add_argument("package", metavar="PACKAGE_DIR", nargs="?", help="【必須】SIP / AIP のフォルダ")
     _add_common(inspect, quiet=False)
 
+    dip_p = sub.add_parser("dip", help="AIP から DIP（閲覧用の写し）を作る。AIP には書き込まない")
+    dip_p.add_argument("--aip", metavar="DIR", help="【必須】入力の AIP フォルダ")
+    dip_p.add_argument("--output", metavar="DIR", help="【必須】DIP を書き出す先のフォルダ")
+    _add_common(dip_p)
+
+    pub = sub.add_parser(
+        "publish",
+        help="DIP を登録先（ArchivesSpace など）に登録する。--aip なら DIP を作ってから登録",
+    )
+    pub.add_argument("--target", metavar="KIND",
+                     help=f"【必須】登録先（{', '.join(publishing.target_kinds())}）")
+    pub.add_argument("--config", metavar="TOML", help="【必須】登録先の設定ファイル")
+    pub.add_argument("--aip", metavar="DIR", help="AIP フォルダ（--output と一緒に。--dip とどちらか）")
+    pub.add_argument("--output", metavar="DIR", help="--aip のとき、DIP を書き出す先のフォルダ")
+    pub.add_argument("--dip", metavar="DIR", help="作り済みの DIP フォルダ（登録だけやり直すとき）")
+    pub.add_argument("--dry-run", action="store_true",
+                     help="何に結びつくかを調べるだけで、登録はしない")
+    pub.add_argument("--check-connection", action="store_true",
+                     help="ログインと設定の確認だけを行う")
+    pub.add_argument("--unpublish", action="store_true",
+                     help="--aip の登録を取り消す（デジタルオブジェクトと閲覧用画像を消す。目録は残す）")
+    _add_common(pub)
+
     check = sub.add_parser("check", help="同梱ツールとウイルス定義 DB、変換規則表の状態を見る")
     _add_common(check, quiet=False)
 
@@ -244,6 +270,8 @@ _REQUIRED: dict[str, tuple[tuple[str, str], ...]] = {
             ("identifier", "--identifier"), ("title", "--title")),
     "aip": (("sip", "--sip"), ("output", "--output")),
     "inspect": (("package", "PACKAGE_DIR"),),
+    "dip": (("aip", "--aip"), ("output", "--output")),
+    "publish": (("target", "--target"), ("config", "--config")),
 }
 
 _EXAMPLES: dict[str, str] = {
@@ -253,6 +281,11 @@ _EXAMPLES: dict[str, str] = {
     ),
     "aip": f"{PROG} aip --sip ./出力/2026-移管-総務課 --output ./保存",
     "inspect": f"{PROG} inspect ./出力/2026-移管-総務課",
+    "dip": f"{PROG} dip --aip ./保存/2026-移管-総務課-AIP --output ./提供",
+    "publish": (
+        f"{PROG} publish --target archivesspace --config ./publish.toml "
+        "--aip ./保存/2026-移管-総務課-AIP --output ./提供"
+    ),
 }
 
 
@@ -506,6 +539,138 @@ def _cmd_aip(args: argparse.Namespace, reporter: _Reporter) -> int:
         lines.append(f"  ZIP: {result.zip_path}")
     lines += _warning_lines(result.warnings)
     reporter.emit(payload, lines)
+    return EXIT_OK
+
+
+def _build_dip(aip_arg: str, output_arg: str, reporter: _Reporter) -> dip.Dip:
+    aip_root = _existing_directory(
+        aip_arg, label="入力の AIP",
+        hint="aip コマンドが作ったフォルダ（data/METS.<uuid>.xml を含むもの）を指定します。",
+    )
+    output_parent = _output_directory(output_arg, reporter)
+    reporter.progress("AIP を読み、閲覧用の写しを作っています")
+    try:
+        return dip.build_dip(dip.read_aip(aip_root), output_parent)
+    except dip.DipError as exc:
+        raise _RunError(str(exc)) from exc
+
+
+def _dip_lines(d: dip.Dip) -> list[str]:
+    lines = [
+        f"DIP を作成しました: {d.root}",
+        f"  AIP UUID: {d.aip_uuid}",
+        f"  識別子: {d.identifier or '（なし）'}",
+        f"  閲覧用の画像: {len(d.files)} 件",
+    ]
+    if d.skipped:
+        lines.append(f"  閲覧用を作らなかったもの: {len(d.skipped)} 件")
+        lines += [f"    - {s.source}: {s.reason}" for s in d.skipped[:20]]
+    return lines
+
+
+def _cmd_dip(args: argparse.Namespace, reporter: _Reporter) -> int:
+    d = _build_dip(args.aip, args.output, reporter)
+    payload = {
+        "command": "dip", "status": "ok", "dip_path": str(d.root), "aip_uuid": d.aip_uuid,
+        "identifier": d.identifier, "file_count": len(d.files),
+        "skipped": [{"source": s.source, "reason": s.reason} for s in d.skipped],
+    }
+    reporter.emit(payload, _dip_lines(d))
+    return EXIT_OK
+
+
+def _cmd_publish(args: argparse.Namespace, reporter: _Reporter) -> int:
+    config = _existing_file(
+        args.config, label="設定ファイル", hint="登録先の設定を書いた TOML を指定します。",
+    )
+    try:
+        target = publishing.get_target(args.target)
+        settings = publishing.load_settings(config, args.target)
+        if args.check_connection:
+            lines = target.check(settings)
+            reporter.emit({"command": "publish", "status": "ok", "check": lines}, lines)
+            return EXIT_OK
+    except publishing.PublishError as exc:
+        raise _RunError(str(exc)) from exc
+
+    if args.unpublish:
+        return _unpublish(args, target, settings, reporter)
+
+    if bool(args.aip) == bool(args.dip):
+        raise _UsageError("--aip か --dip のどちらか 1 つを指定してください。\n"
+                          f"  例: {_EXAMPLES['publish']}")
+    if args.aip:
+        if not args.dry_run and not args.output:
+            raise _UsageError("--aip を使うときは、DIP を書き出す先の --output も指定してください。")
+        if args.dry_run:
+            # --dry-run では出力先に DIP を残さない（続けて本登録しても衝突しないように）。
+            aip_root = _existing_directory(
+                args.aip, label="入力の AIP",
+                hint="aip コマンドが作ったフォルダ（data/METS.<uuid>.xml を含むもの）を指定します。",
+            )
+            reporter.progress("AIP を読み、閲覧用の写しを作っています")
+            with tempfile.TemporaryDirectory(prefix="ap-dip-dry-") as tmp:
+                try:
+                    d = dip.build_dip(dip.read_aip(aip_root), Path(tmp))
+                except dip.DipError as exc:
+                    raise _RunError(str(exc)) from exc
+                try:
+                    result = target.publish(d, settings, dry_run=True, progress=reporter.progress)
+                except publishing.PublishError as exc:
+                    raise _RunError(str(exc)) from exc
+            dip_lines = ["確認だけのため、出力先に DIP フォルダは作っていません。"]
+            dip_path: str | None = None
+        else:
+            d = _build_dip(args.aip, args.output, reporter)
+            dip_lines = _dip_lines(d)
+            dip_path = str(d.root)
+            try:
+                result = target.publish(d, settings, dry_run=False, progress=reporter.progress)
+            except publishing.PublishError as exc:
+                raise _RunError(str(exc)) from exc
+    else:
+        root = _existing_directory(args.dip, label="DIP", hint="dip コマンドが作ったフォルダを指定します。")
+        try:
+            d = dip.load_dip(root)
+        except dip.DipError as exc:
+            raise _RunError(str(exc)) from exc
+        dip_lines = []
+        dip_path = str(d.root)
+        try:
+            result = target.publish(d, settings, dry_run=args.dry_run, progress=reporter.progress)
+        except publishing.PublishError as exc:
+            raise _RunError(str(exc)) from exc
+
+    head = f"{target.LABEL} への登録を{'試しました（登録はしていません）' if args.dry_run else '行いました'}"
+    lines = [*dip_lines, head]
+    lines += [f"  {a}" for a in result.actions]
+    lines += [f"  開く: {link}" for link in result.links]
+    lines += _warning_lines(result.warnings)
+    payload = {
+        "command": "publish", "status": "ok", "target": result.target, "dry_run": args.dry_run,
+        "dip_path": dip_path, "aip_uuid": d.aip_uuid, "identifier": d.identifier,
+        "actions": result.actions, "links": result.links, "warnings": result.warnings,
+    }
+    reporter.emit(payload, lines)
+    return EXIT_OK
+
+
+def _unpublish(args: argparse.Namespace, target, settings: dict, reporter: _Reporter) -> int:
+    if not args.aip or args.dip:
+        raise _UsageError("--unpublish では、取り消す AIP を --aip で指定してください。")
+    root = _existing_directory(args.aip, label="AIP", hint="登録したときの AIP フォルダを指定します。")
+    try:
+        aip_uuid = dip.read_aip(root).uuid
+        result = target.unpublish(aip_uuid, settings, dry_run=args.dry_run, progress=reporter.progress)
+    except (dip.DipError, publishing.PublishError) as exc:
+        raise _RunError(str(exc)) from exc
+    done = "取り消すと、次のようになります（まだ消していません）" if args.dry_run else "取り消しました"
+    head = f"{target.LABEL} の登録を{done}"
+    lines = [head, *[f"  {a}" for a in result.actions]]
+    reporter.emit({
+        "command": "publish", "status": "ok", "unpublish": True, "target": result.target,
+        "dry_run": args.dry_run, "aip_uuid": aip_uuid, "actions": result.actions,
+    }, lines)
     return EXIT_OK
 
 
@@ -794,7 +959,10 @@ def _as_str(path: Path | None) -> str | None:
 # --------------------------------------------------------------------------
 
 
-_COMMANDS = {"sip": _cmd_sip, "aip": _cmd_aip, "inspect": _cmd_inspect, "check": _cmd_check}
+_COMMANDS = {
+    "sip": _cmd_sip, "aip": _cmd_aip, "inspect": _cmd_inspect, "check": _cmd_check,
+    "dip": _cmd_dip, "publish": _cmd_publish,
+}
 
 
 def main(argv: Sequence[str] | None = None) -> int:

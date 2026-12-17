@@ -51,10 +51,17 @@ from ..core.models import (
 from ..i18n import t
 from . import about, messages, rules, settings, viewer
 from . import platform as plat
+from .publish_panel import PublishPanel
 
 MODE_SIP = "sip"
 MODE_AIP = "aip"
 MODE_FULL = "full"
+
+#: 左のナビゲーションの幅。最小ウィンドウ幅の計算にも使う。
+NAV_RAIL_WIDTH = 88
+
+#: ナビゲーションの行き先（rail の並び順）。
+NAV_CREATE, NAV_VIEW, NAV_PUBLISH, NAV_ABOUT = 0, 1, 2, 3
 
 
 @dataclass
@@ -69,6 +76,8 @@ class Selection:
     open_viewer: Callable[[Path], None] = lambda _p: None
     #: 作った SIP を入力にして、AIP 作成へ移る手続き。open_viewer と同じ理由でここを経由する。
     continue_to_aip: Callable[[Path], None] = lambda _p: None
+    #: 作った AIP を入力にして、「登録先へ送る」ページへ移る手続き。同じ理由でここを経由する。
+    send_to_publish: Callable[[Path], None] = lambda _p: None
 
     #: 入力に選んだものの種類（"material" か "sip"）。モードを切り替えて
     #: 種類が変わったら、選んだ入力を外す（apply_mode を参照）。
@@ -91,7 +100,9 @@ def main(page: ft.Page) -> None:
     # 820 だと「オプション」欄が画面の下で切れ、スクロールしないと見えなかった。
     # 13 インチのノート（1440x900 や 1280x800）でも収まる範囲で高くする。
     page.window.height = 880
-    page.window.min_width = 760
+    # 左のナビゲーション（幅 NAV_RAIL_WIDTH）を足したぶん、以前の最小幅 760 から広げる。
+    # 広げないと、右の進捗欄が左のナビに押されて細くなる。
+    page.window.min_width = 760 + NAV_RAIL_WIDTH
     page.padding = 0
 
     state = Selection()
@@ -137,17 +148,28 @@ def main(page: ft.Page) -> None:
 
         page.run_task(_run)
 
-    def log(message: str) -> None:
-        # core の進捗は日本語で来る。画面に出すときだけ今の言語にする。
-        message = messages.progress_line(message)
+    def make_log(view: ft.ListView) -> Callable[[str], None]:
+        """進捗欄 view に 1 行足す関数を作る。
 
-        def _append() -> None:
-            items = progress_log.controls
-            items.append(ft.Text(message, size=12, selectable=True))
-            if len(items) > LOG_MAX_LINES:
-                del items[: len(items) - LOG_MAX_LINES]
+        「作る」と「登録先へ送る」は別のページで、進捗欄も別に持つ。
+        同じコントロールを 2 つのページに載せることはできない。
+        """
 
-        ui(_append, progress_log)
+        def _log(message: str) -> None:
+            # core の進捗は日本語で来る。画面に出すときだけ今の言語にする。
+            message = messages.progress_line(message)
+
+            def _append() -> None:
+                items = view.controls
+                items.append(ft.Text(message, size=12, selectable=True))
+                if len(items) > LOG_MAX_LINES:
+                    del items[: len(items) - LOG_MAX_LINES]
+
+            ui(_append, view)
+
+        return _log
+
+    log = make_log(progress_log)
 
     def log_status(message: str) -> None:
         """途中経過を 1 行で書き換える。
@@ -169,12 +191,22 @@ def main(page: ft.Page) -> None:
 
         ui(_set, progress_log)
 
-    def clear_log() -> None:
-        def _clear() -> None:
-            progress_log.controls.clear()
-            result_panel.controls.clear()
+    def make_clear(view: ft.ListView, panel: ft.Column) -> Callable[[], None]:
+        def _clear_it() -> None:
+            def _clear() -> None:
+                view.controls.clear()
+                panel.controls.clear()
 
-        ui(_clear)
+            ui(_clear)
+
+        return _clear_it
+
+    clear_log = make_clear(progress_log, result_panel)
+
+    # 「登録先へ送る」ページの進捗欄と結果欄。作るページのものとは別に持つ。
+    pub_log = ft.ListView(expand=True, spacing=2, auto_scroll=True, padding=10)
+    pub_bar = ft.ProgressBar(visible=False)
+    pub_result = ft.Column(spacing=8)
 
     # ------------------------------------------------------------------
     # モード
@@ -768,6 +800,29 @@ def main(page: ft.Page) -> None:
                     padding=ft.Padding.only(top=6),
                 )
             )
+        # **AIP ができたら、登録先へ送る入口を出す。** 登録は作る流れの一部ではなく
+        # 別のページなので、ボタンは「移る」だけで、送信はそのページで確かめてから行う。
+        if not isinstance(result, SIPResult):
+            _items.append(
+                ft.Container(
+                    ft.Row(
+                        [
+                            ft.OutlinedButton(
+                                t("この AIP を登録先へ送る"),
+                                icon=ft.Icons.CLOUD_UPLOAD_OUTLINED,
+                                on_click=lambda _e, p=path: state.send_to_publish(p),
+                            ),
+                            ft.Text(
+                                t("ArchivesSpace などに登録するときに使います。"
+                                  "AIP は変更しません。"),
+                                size=11, color=ft.Colors.ON_SURFACE_VARIANT, expand=True,
+                            ),
+                        ],
+                        spacing=10,
+                    ),
+                    padding=ft.Padding.only(top=6),
+                )
+            )
         ui(lambda: result_panel.controls.extend(_items))
 
     def worker() -> None:
@@ -845,7 +900,7 @@ def main(page: ft.Page) -> None:
 
             ui(_done)
 
-    def _show_error(message: str, detail: str = "") -> None:
+    def _show_error(message: str, detail: str = "", *, log_to=None, panel=None) -> None:
         """ワーカースレッドから呼ばれる。組み立ててから渡す（ui の説明を参照）。
 
         利用者が報告できる形にする。ファイルに記録し、画面には環境と本文を出し、
@@ -859,7 +914,7 @@ def main(page: ft.Page) -> None:
             # Clipboard.set は coroutine。同期で呼ぶと何も起きないまま
             # 「awaited されなかった」警告が出るだけになる。
             await clipboard.set(report)
-            log(t("エラーの内容をコピーしました。報告に貼り付けてください。"))
+            (log_to or log)(t("エラーの内容をコピーしました。報告に貼り付けてください。"))
 
         box = (
             ft.Container(
@@ -909,7 +964,7 @@ def main(page: ft.Page) -> None:
                 padding=10,
             )
         )
-        ui(lambda: result_panel.controls.append(box))
+        ui(lambda: (panel or result_panel).controls.append(box))
 
     def on_app_error(e) -> None:
         """想定外の落ち方を拾う。
@@ -1018,6 +1073,14 @@ def main(page: ft.Page) -> None:
     )
     input_button = ft.OutlinedButton(
         t("フォルダを選ぶ"), icon=ft.Icons.FOLDER, on_click=choose_input_dir,
+    )
+
+    publish_panel = PublishPanel(
+        page=page, picker=picker, ui=ui, log=make_log(pub_log),
+        clear_log=make_clear(pub_log, pub_result),
+        show_error=lambda m, d="": _show_error(m, d, log_to=make_log(pub_log), panel=pub_result),
+        progress_bar=pub_bar, result_panel=pub_result,
+        is_on_page=lambda: state.on_page,
     )
 
     left = ft.Column(
@@ -1174,7 +1237,7 @@ def main(page: ft.Page) -> None:
         _cb.on_change = apply_mode
     apply_mode()
 
-    main_view = ft.Row(
+    create_view = ft.Row(
         [
             ft.Container(left, width=420, padding=16),
             ft.VerticalDivider(width=1),
@@ -1184,13 +1247,90 @@ def main(page: ft.Page) -> None:
         vertical_alignment=ft.CrossAxisAlignment.START,
     )
 
-    #: 本画面とビューアを入れ替える器。ビューアはツリーと中身に幅が要るので、
-    #: 並べて置かず、画面ごと切り替える（Swift 版も同じ作りだった）。
-    shell = ft.Container(main_view, expand=True)
+    #: 「登録先へ送る」ページ。設定と操作を左、進捗と結果を右に置く（作るページと同じ形）。
+    #: 作る流れの一部に見えないよう、作るページとは別の画面にしてある。
+    publish_view = ft.Row(
+        [
+            ft.Container(
+                ft.Column([publish_panel.control], scroll=ft.ScrollMode.AUTO, expand=True),
+                width=420, padding=16,
+            ),
+            ft.VerticalDivider(width=1),
+            ft.Container(
+                ft.Column(
+                    [
+                        ft.Text(t("進捗"), weight=ft.FontWeight.BOLD, size=13),
+                        pub_bar,
+                        ft.Container(
+                            pub_log,
+                            border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+                            border_radius=6,
+                            expand=True,
+                        ),
+                        ft.Container(pub_result, padding=ft.Padding.only(top=6)),
+                    ],
+                    spacing=8, expand=True, scroll=ft.ScrollMode.AUTO,
+                ),
+                expand=True, padding=16,
+            ),
+        ],
+        expand=True,
+        vertical_alignment=ft.CrossAxisAlignment.START,
+    )
+
+    #: 「中身を見る」ページ。パッケージを選ぶまでは案内だけを出し、選ぶ（または
+    #: 結果の「中身を見る」から渡される）とビューアに差し替える。
+    def viewer_placeholder() -> ft.Control:
+        async def _choose(_e: ft.ControlEvent) -> None:
+            chosen = await picker.get_directory_path(
+                dialog_title=t("中身を見るパッケージのフォルダを選ぶ"))
+            if chosen:
+                open_viewer(Path(chosen))
+
+        return ft.Container(
+            ft.Column(
+                [
+                    ft.Text(t("パッケージの中身を見る"), weight=ft.FontWeight.BOLD, size=15),
+                    ft.Text(t("作った SIP や AIP のフォルダを選ぶと、中身を確かめられます。"
+                              "フォルダは変更しません。"), size=12),
+                    ft.OutlinedButton(t("パッケージのフォルダを選ぶ"), icon=ft.Icons.FOLDER,
+                                      on_click=_choose),
+                ],
+                spacing=10,
+            ),
+            padding=16,
+        )
+
+    #: 行き先の中身を入れる器。ビューアはツリーと中身に幅が要るので、
+    #: 並べて置かず、ページごと切り替える（Swift 版も同じ作りだった）。
+    shell = ft.Container(create_view, expand=True)
+
+    def go(index: int) -> None:
+        """左のナビゲーションの行き先を切り替える。
+
+        作る・登録先へ送るは組み立て済みのものを差し替えるだけなので、
+        入力途中の内容は行き来しても残る。ビューアと情報は開くたびに組み立てる。
+        """
+        nav.selected_index = index
+        if index == NAV_CREATE:
+            shell.content = create_view
+        elif index == NAV_VIEW:
+            if viewer_holder.content is None:
+                viewer_holder.content = viewer_placeholder()
+            shell.content = viewer_holder
+        elif index == NAV_PUBLISH:
+            shell.content = publish_view
+        else:
+            shell.content = about.build(on_close=close_viewer)
+        if state.on_page:
+            page.update()
 
     def close_viewer() -> None:
-        shell.content = main_view
-        shell.update()
+        """ビューア・情報の「閉じる」。ビューアは選び直せる状態に戻し、作るへ戻る。"""
+        viewer_holder.content = None
+        go(NAV_CREATE)
+
+    viewer_holder = ft.Container(expand=True)
 
     def copy_text(text: str) -> None:
         async def _do() -> None:
@@ -1199,12 +1339,11 @@ def main(page: ft.Page) -> None:
         page.run_task(_do)
 
     def open_viewer(path: Path) -> None:
-        shell.content = viewer.build(path, on_close=close_viewer, on_copy=copy_text)
-        shell.update()
+        viewer_holder.content = viewer.build(path, on_close=close_viewer, on_copy=copy_text)
+        go(NAV_VIEW)
 
     def open_about(_e: ft.ControlEvent | None = None) -> None:
-        shell.content = about.build(on_close=close_viewer)
-        shell.update()
+        go(NAV_ABOUT)
 
     def open_rules(_e: ft.ControlEvent | None = None) -> None:
         # 処理中かどうかは進捗のバーで見る（worker の finally で必ず消える）。
@@ -1220,7 +1359,36 @@ def main(page: ft.Page) -> None:
 
     state.open_viewer = open_viewer
 
+    def send_to_publish(aip_path: Path) -> None:
+        publish_panel.set_aip(aip_path)
+        go(NAV_PUBLISH)
+
+    state.send_to_publish = send_to_publish
+
+    nav = ft.NavigationRail(
+        selected_index=NAV_CREATE,  # 一番よく使う「作る」を既定にし、起動後すぐ作業に入れる
+        label_type=ft.NavigationRailLabelType.ALL,
+        min_width=NAV_RAIL_WIDTH,
+        group_alignment=-1.0,
+        destinations=[
+            ft.NavigationRailDestination(
+                icon=ft.Icons.CREATE_NEW_FOLDER_OUTLINED,
+                selected_icon=ft.Icons.CREATE_NEW_FOLDER, label=t("作る")),
+            ft.NavigationRailDestination(
+                icon=ft.Icons.FIND_IN_PAGE_OUTLINED,
+                selected_icon=ft.Icons.FIND_IN_PAGE, label=t("中身を見る")),
+            ft.NavigationRailDestination(
+                icon=ft.Icons.CLOUD_UPLOAD_OUTLINED,
+                selected_icon=ft.Icons.CLOUD_UPLOAD, label=t("登録先へ送る")),
+            ft.NavigationRailDestination(
+                icon=ft.Icons.INFO_OUTLINE, selected_icon=ft.Icons.INFO,
+                label=t("このアプリについて")),
+        ],
+        on_change=lambda e: go(int(e.control.selected_index)),
+    )
+
     def continue_to_aip(sip_path: Path) -> None:
+        go(NAV_CREATE)
         mode.value = MODE_AIP
         apply_mode()
         state.input_path = sip_path
@@ -1332,11 +1500,6 @@ def main(page: ft.Page) -> None:
                     tooltip=t("設定（メタデータ・テンプレート）"),
                     on_click=open_settings,
                 ),
-                ft.IconButton(
-                    ft.Icons.INFO_OUTLINE,
-                    tooltip=t("使い方・ライセンス・連絡先"),
-                    on_click=open_about,
-                ),
             ],
             spacing=8,
         ),
@@ -1344,7 +1507,16 @@ def main(page: ft.Page) -> None:
         bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
     )
 
-    page.add(ft.Column([header, shell], expand=True, spacing=0))
+    page.add(
+        ft.Column(
+            [
+                header,
+                ft.Row([nav, ft.VerticalDivider(width=1), shell], expand=True, spacing=0),
+            ],
+            expand=True,
+            spacing=0,
+        )
+    )
     state.on_page = True
 
 

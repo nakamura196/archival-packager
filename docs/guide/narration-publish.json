@@ -1,0 +1,136 @@
+{
+  "_about": [
+    "Narration for the video of sending an AIP to ArchivesSpace (scripts/docs/record_publish.py).",
+    "One entry = one step of the recording script, matched by id. Same format as narration.json."
+  ],
+  "publish": [
+    {
+      "id": "intro",
+      "ja": {
+        "text": "ここでは、作った AIP を ArchivesSpace に登録し、閲覧用の画像を公開する手順をお見せします。",
+        "say": "ここでは、作ったエーアイピーを、アーカイブズスペースに登録し、閲覧用の画像を公開する手順を、お見せします。"
+      },
+      "en": {"text": "This video shows how to send an AIP to ArchivesSpace and publish viewing copies of its images."}
+    },
+    {
+      "id": "nav",
+      "ja": {
+        "text": "左の「登録先へ送る」を押します。AIP を作った直後なら、「この AIP を登録先へ送る」ボタンからも来られます。",
+        "say": "左の、登録先へおくる、を押します。エーアイピーを作った直後なら、このエーアイピーを登録先へおくる、というボタンからも来られます。"
+      },
+      "en": {"text": "Press \"Send to a repository\" on the left. Right after creating an AIP, the \"Send this AIP to a repository\" button brings you here too."}
+    },
+    {
+      "id": "api_url",
+      "ja": {
+        "text": "はじめに、登録先の設定を入れます。「API の URL」には、ArchivesSpace の API のアドレスを入れます。",
+        "say": "はじめに、登録先の設定を入れます。エーピーアイのユーアールエルには、アーカイブズスペースの、エーピーアイのアドレスを入れます。"
+      },
+      "en": {"text": "First, enter the settings for the repository. \"API URL\" is the address of the ArchivesSpace API."}
+    },
+    {
+      "id": "repository",
+      "ja": {
+        "text": "「リポジトリの番号」は、ArchivesSpace の画面の URL で、repositories のあとに続く数字です。",
+        "say": "リポジトリの番号は、アーカイブズスペースの画面のユーアールエルで、リポジトリーズのあとに続く数字です。"
+      },
+      "en": {"text": "\"Repository number\" is the number after \"repositories\" in the ArchivesSpace address."}
+    },
+    {
+      "id": "resource",
+      "ja": {
+        "text": "「探す資料群の識別子」を入れると、その資料群の中から、AIP と同じ識別子の資料を探します。",
+        "say": "探す資料群の識別子を入れると、その資料群の中から、エーアイピーと同じ識別子の資料を探します。"
+      },
+      "en": {"text": "If you enter a collection identifier, the record with the same identifier as the AIP is looked up inside that collection."}
+    },
+    {
+      "id": "username",
+      "ja": {
+        "text": "ユーザー名とパスワードは、ArchivesSpace にログインするときのものです。",
+        "say": "ユーザー名とパスワードは、アーカイブズスペースにログインするときのものです。"
+      },
+      "en": {"text": "The user name and password are the ones you use to log in to ArchivesSpace."}
+    },
+    {
+      "id": "password",
+      "ja": {
+        "text": "パスワードは、このパソコンのキーチェーンに保存され、設定のファイルには書きません。Access の二つの欄は、サーバーが Cloudflare Access の後ろにあるときだけ使います。",
+        "say": "パスワードは、このパソコンのキーチェーンに保存され、設定のファイルには書きません。アクセスの二つの欄は、サーバーが、クラウドフレア・アクセスのうしろにあるときだけ使います。"
+      },
+      "en": {"text": "The password is kept in this computer's keychain, never in the settings file. The two Access fields are only needed when the server sits behind Cloudflare Access."}
+    },
+    {
+      "id": "check",
+      "ja": {
+        "text": "「接続を確かめる」を押すと、ログインできるか、画像の受け口が入っているかを確かめます。",
+        "say": "接続をたしかめる、を押すと、ログインできるか、画像のうけぐちが入っているかを、たしかめます。"
+      },
+      "en": {"text": "\"Check connection\" confirms that the login works and that the image upload point is installed."}
+    },
+    {
+      "id": "save",
+      "ja": {
+        "text": "「設定を保存」を押せば、次からは入れ直す必要はありません。",
+        "say": "設定を保存、を押せば、次からは、入れ直す必要はありません。"
+      },
+      "en": {"text": "Press \"Save settings\", and you will not need to enter them again."}
+    },
+    {
+      "id": "aip",
+      "ja": {
+        "text": "「AIP のフォルダを選ぶ」で、登録する AIP を選びます。フォルダを選ぶ窓は、この動画では省いています。",
+        "say": "エーアイピーのフォルダを選ぶ、で、登録するエーアイピーを選びます。フォルダを選ぶまどは、この動画でははぶいています。"
+      },
+      "en": {"text": "Use \"Choose the AIP folder\" to pick the AIP to send. The folder picker is skipped in this video."}
+    },
+    {
+      "id": "out",
+      "ja": {
+        "text": "「出力先を選ぶ」で、閲覧用の写し、DIP を作る場所を選びます。AIP の中には書き込みません。",
+        "say": "出力先を選ぶ、で、閲覧用の写し、ディップを作る場所を選びます。エーアイピーの中には、書き込みません。"
+      },
+      "en": {"text": "Use \"Choose a destination\" for the place where the viewing copy, the DIP, is made. Nothing is written inside the AIP."}
+    },
+    {
+      "id": "run",
+      "ja": {
+        "text": "「登録する」を押します。画像を縮めた写しを作り、ArchivesSpace に送って、目録の資料と結びつけます。",
+        "say": "登録する、を押します。画像をちぢめた写しを作り、アーカイブズスペースに送って、目録の資料と結びつけます。"
+      },
+      "en": {"text": "Press \"Register\". Smaller copies of the images are made, sent to ArchivesSpace, and linked to the record in the catalogue."}
+    },
+    {
+      "id": "done",
+      "ja": {
+        "text": "終わると、行ったことと、公開ページへのリンクが右に出ます。",
+        "say": "おわると、おこなったことと、公開ページへのリンクが、右に出ます。"
+      },
+      "en": {"text": "When it finishes, what was done and links to the public pages appear on the right."}
+    },
+    {
+      "id": "open",
+      "ja": {
+        "text": "「開く」を押すと、ArchivesSpace の公開ページが開き、送った画像を見られます。",
+        "say": "ひらく、を押すと、アーカイブズスペースの公開ページがひらき、送った画像を見られます。"
+      },
+      "en": {"text": "\"Open\" shows the public ArchivesSpace page, where the images you sent can be viewed."}
+    },
+    {
+      "id": "unpublish",
+      "ja": {
+        "text": "登録をやめるときは、「登録を取り消す」を押します。まず、消えるものの一覧が出ます。この時点では、まだ消していません。",
+        "say": "登録をやめるときは、登録を取り消す、を押します。まず、消えるものの一覧が出ます。この時点では、まだ消していません。"
+      },
+      "en": {"text": "To withdraw it, press \"Withdraw\". First a list of what will be removed appears. Nothing has been removed yet."}
+    },
+    {
+      "id": "confirm",
+      "ja": {
+        "text": "よければ「取り消す」を押します。閲覧用の画像と、それを載せたデジタルオブジェクトが消えます。目録の資料の記述は残ります。",
+        "say": "よければ、取り消す、を押します。閲覧用の画像と、それを載せたデジタルオブジェクトが消えます。目録の資料の記述は、残ります。"
+      },
+      "en": {"text": "If that is right, press the button to confirm. The viewing images and the digital object that holds them are removed. The catalogue description stays."}
+    }
+  ]
+}
