@@ -203,6 +203,14 @@ TEXTS: dict[str, str] = {
     "定義を取得 / 更新": "Download / update definitions",
     "ウイルス定義: ClamAV が同梱されていないため検査できません":
         "Virus definitions: ClamAV is not bundled, so no scan can be run",
+    "ウイルス定義: Mac App Store 版は ClamAV を同梱していません"
+    "（ウイルス検査が必要な場合は GitHub 版をご利用ください）":
+        "Virus definitions: The Mac App Store edition does not bundle ClamAV "
+        "(use the GitHub edition if you need ClamAV scanning)",
+    "Mac App Store 版はサンドボックスの制限により、外部コマンドを呼ぶ変換規則は"
+    "動きません。組み込みの規則のみ使えます。":
+        "In the Mac App Store edition, sandbox restrictions prevent conversion rules "
+        "that invoke external commands. Built-in rules remain available.",
     "ウイルス定義を取得しています（数百 MB あります）…":
         "Downloading the virus definitions (several hundred MB)…",
     "ウイルス定義の更新が完了しました。": "The virus definitions have been updated.",

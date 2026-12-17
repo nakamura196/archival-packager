@@ -2,8 +2,8 @@
 
 この手順は、Archival Packager の新しい版を **macOS（GitHub Releases の公証済み `.dmg`）** と **Windows（Microsoft Store の MSIX）** へ公開するときの通しチェックリストです。
 
-> **配布経路の方針（2026-11-08 確定）**:
-> Mac App Store は、同梱する ClamAV（GPL-2.0）と App Store 規約の非両立、およびサンドボックス下で外部コマンドを使う変換規則が動かないため見送りとしています。Mac は GitHub Releases（公証済み `.dmg`）、Windows は Microsoft Store（MSIX）の 2 経路で配布します。
+> **配布経路の方針（2026-12-16 改訂）**:
+> Mac は **GitHub Releases（公証済み `.dmg`・フル機能）** と **Mac App Store（ClamAV なし・サンドボックス対応）** の 2 系統、Windows は **Microsoft Store（MSIX）** の計 3 経路で配布します。Mac App Store 版は GPL-2.0 の ClamAV を同梱せず、siegfried と JHOVE（Java）のみ同梱します（外部コマンドを呼ぶ変換規則はサンドボックス制限で対象外）。
 
 ---
 
@@ -69,6 +69,25 @@ FLET_CLI_SKIP_FLUTTER_DOCTOR=true ./scripts/build.zsh
 4. 作成された GitHub Release の本文先頭に、変更履歴ページへのリンク（日英）を追記する:
    - `https://ap.ldas.jp/changelog.html`
    - `https://ap.ldas.jp/changelog-en.html`
+
+---
+
+## 3.5. Mac App Store 版の `.pkg` 作成とアップロード
+
+前提: 手順 2〜3 の `./scripts/build.zsh` と `./scripts/sign.zsh` が終わっていること。
+
+1. プロビジョニングプロファイルを取得する（初回または期限切れ時）:
+   ```zsh
+   op run --env-file=/Users/nakamura/git/kim/aip/app/.env -- ./scripts/mas-profile.zsh
+   ```
+2. ClamAV を除いて App Sandbox + Apple Distribution 署名し、`.pkg` を作る:
+   ```zsh
+   ./scripts/sign-mas.zsh
+   ```
+3. App Store Connect へ検証・アップロードする（1Password Touch ID 承認あり）:
+   ```zsh
+   op run --env-file=/Users/nakamura/git/kim/aip/app/.env -- ./scripts/upload-mas.zsh build/mas/ArchivalPackager-<VERSION>-<BUILD_NO>.pkg
+   ```
 
 ---
 

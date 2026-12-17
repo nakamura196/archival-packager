@@ -406,6 +406,8 @@ def main(page: ft.Page) -> None:
         t("同梱の ClamAV で全ファイルを検査します。"
           "先に下の「ウイルス定義ファイル」で定義を取得してください。"),
     )
+    if clamav.find_tool() is None:
+        scan_virus.disabled = True
     sanitize = option_box(
         t("ファイル名の使えない記号を置き換える（元の名前は accession.csv に残ります）"), False,
         t("Windows などで使えない記号（\\ : * ? \" < > | & ; [ ]）を _ に置き換えます。"
@@ -440,6 +442,11 @@ def main(page: ft.Page) -> None:
 
     def virus_db_message() -> str:
         if clamav.find_tool() is None:
+            if os.environ.get("APP_SANDBOX_CONTAINER_ID"):
+                return t(
+                    "ウイルス定義: Mac App Store 版は ClamAV を同梱していません"
+                    "（ウイルス検査が必要な場合は GitHub 版をご利用ください）"
+                )
             return t("ウイルス定義: ClamAV が同梱されていないため検査できません")
         return messages.virus_db_status(clamav.database_status())
 
