@@ -91,6 +91,11 @@ def original(tmp_path) -> AIPFile:
 
 
 class TestParse:
+    @pytest.fixture(autouse=True)
+    def _assume_bash(self, monkeypatch):
+        """Windows 上でも bashScript の構文・警告の検査ロジックをテストできるようにする。"""
+        monkeypatch.setattr(fpr, "bash_available", lambda: True)
+
     def test_a_rule_is_built_from_the_records(self):
         rules, warnings = parse(fixture())
         assert warnings == []
@@ -173,11 +178,12 @@ class TestParse:
 
 class TestSubstitution:
     def test_values_follow_archivematica(self, tmp_path):
-        v = fpr.replacements(Path("/data/a b/memo.tar.docx"), output_dir=tmp_path, postfix="-x")
-        assert v["%fileFullName%"] == "/data/a b/memo.tar.docx"
+        src = Path("/data/a b/memo.tar.docx")
+        v = fpr.replacements(src, output_dir=tmp_path, postfix="-x")
+        assert v["%fileFullName%"] == str(src)
         assert v["%fileName%"] == "memo.tar"
         assert v["%fileExtension%"] == "docx" and v["%fileExtensionWithDot%"] == ".docx"
-        assert v["%fileDirectory%"] == "/data/a b"
+        assert v["%fileDirectory%"] == str(src.parent)
         assert v["%outputDirectory%"] == str(tmp_path) + "/" or sys.platform == "win32"
         assert v["%prefix%"] == "" and v["%postfix%"] == "-x"
 
@@ -266,6 +272,11 @@ class TestNormalize:
 
 
 class TestLoading:
+    @pytest.fixture(autouse=True)
+    def _assume_bash(self, monkeypatch):
+        """Windows 上でも rules.json の読み込み優先順位のテストを走らせる。"""
+        monkeypatch.setattr(fpr, "bash_available", lambda: True)
+
     def write(self, tmp_path, name, text):
         path = tmp_path / name
         path.write_text(text, encoding="utf-8")
