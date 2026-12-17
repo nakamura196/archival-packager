@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!--
+	  Mac App Store 版のアプリ本体用（sign-mas.zsh）。Developer ID 版は entitlements.plist。
+
+	  - network.client: ArchivesSpace / AtoM への DIP 登録 API 接続
+	  - files.user-selected.read-write: 入力フォルダ・出力先・パッケージの読み書き
+	  - application-identifier / team-identifier: provisioning profile と一致しないと
+	    アップロードで弾かれる
+	-->
+	<key>com.apple.security.app-sandbox</key>
+	<true/>
+	<key>com.apple.security.network.client</key>
+	<true/>
+	<key>com.apple.security.files.user-selected.read-write</key>
+	<true/>
+	<key>com.apple.application-identifier</key>
+	<string>Q6S8JS6GWV.com.nakamura.archivalpackager.x</string>
+	<key>com.apple.developer.team-identifier</key>
+	<string>Q6S8JS6GWV</string>
+</dict>
+</plist>

@@ -23,6 +23,7 @@
 from __future__ import annotations
 
 import json
+import os
 from collections.abc import Callable
 from pathlib import Path
 
@@ -271,11 +272,25 @@ def build(*, on_close: Callable[[], None], is_busy: Callable[[], bool]) -> ft.Co
 
     fill(conversion_registry.table())
 
+    sandbox_note = (
+        [
+            ft.Text(
+                t("Mac App Store 版はサンドボックスの制限により、外部コマンドを呼ぶ変換規則は"
+                  "動きません。組み込みの規則のみ使えます。"),
+                size=12,
+                color=ft.Colors.ORANGE_800,
+            )
+        ]
+        if os.environ.get("APP_SANDBOX_CONTAINER_ID")
+        else []
+    )
+
     content = ft.Column(
         [
             ft.Text(t("AIP を作るとき、どの形式をどう変換するかの規則です。"
                       "自分で規則を足すには、規則のファイルに書いて保存し、"
                       "「読み直す」を押します。"), size=12),
+            *sandbox_note,
             ft.Text(t("規則のファイル: {path}", path=path), size=12,
                     font_family=_MONO, selectable=True),
             ft.Row(
