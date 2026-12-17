@@ -192,13 +192,13 @@ class TestUIUpdatesGoThroughTheEventLoop:
 
     def test_helper_uses_run_task(self):
         source = inspect.getsource(ui_app.main)
-        helper = source.split("def ui(")[1].split("def log(")[0]
+        helper = source.split("def ui(")[1].split("def make_log(")[0]
         assert "page.run_task" in helper, "ui() はイベントループ側へ渡すこと"
 
     def test_worker_side_functions_do_not_call_page_update(self):
         source = inspect.getsource(ui_app.main)
         for name, until in (
-            ("def log(", "def clear_log("),
+            ("def make_log(", "def log_status("),
             ("def _show_error(", "def on_app_error("),
         ):
             body = source.split(name)[1].split(until)[0]
@@ -311,9 +311,9 @@ class TestLogDoesNotSlowDownAsItGrows:
 
     def test_log_updates_only_the_log_control(self):
         source = inspect.getsource(ui_app.main)
-        body = source.split("def log(message")[1].split("def log_status(")[0]
-        assert "ui(_append, progress_log)" in body, (
-            "ログの更新は progress_log に絞ること。page 全体を更新しない"
+        body = source.split("def make_log(")[1].split("def log_status(")[0]
+        assert "ui(_append, view)" in body, (
+            "ログの更新は進捗欄に絞ること。page 全体を更新しない"
         )
 
     def test_log_is_capped(self):
@@ -322,12 +322,12 @@ class TestLogDoesNotSlowDownAsItGrows:
             "行数に上限を設けること。処理の記録は report.txt に残るので、"
             "画面は直近が見えれば足りる"
         )
-        body = source.split("def log(message")[1].split("def log_status(")[0]
+        body = source.split("def make_log(")[1].split("def log_status(")[0]
         assert "del items[" in body, "上限を超えた古い行を捨てること"
 
     def test_ui_helper_can_narrow_the_update(self):
         source = inspect.getsource(ui_app.main)
-        helper = source.split("def ui(")[1].split("def log(")[0]
+        helper = source.split("def ui(")[1].split("def make_log(")[0]
         assert "(target or page).update()" in helper, (
             "更新する範囲を指定できるようにすること"
         )
@@ -346,10 +346,17 @@ class TestResultViewer:
         body = source.split("def show_result(")[1].split("def worker(")[0]
         assert "state.open_viewer" in body, "結果から中身を開けるようにすること"
 
-    def test_viewer_replaces_the_main_view(self):
+    def test_viewer_is_a_destination_of_the_rail(self):
+        """ビューアは左のナビゲーションの行き先の 1 つであること。
+
+        以前は本画面に重ねて開く別画面だった。行き先を 1 本のナビゲーションに
+        揃えたので、結果の「中身を見る」はパスを持って行き先を切り替える形になる。
+        閉じたら「作る」に戻ること。
+        """
         source = inspect.getsource(ui_app.main)
-        assert "shell.content = viewer.build(" in source
-        assert "shell.content = main_view" in source, "閉じたら本画面に戻ること"
+        assert "viewer_holder.content = viewer.build(" in source
+        assert "go(NAV_VIEW)" in source
+        assert "go(NAV_CREATE)" in source, "閉じたら作るに戻ること"
 
     def test_viewer_uses_the_shared_reader(self):
         """読み取りと色分けは core 側。画面が変わっても中身の扱いは変えない。"""
@@ -421,8 +428,8 @@ class TestLicenceIsReachableFromTheApp:
 
     def test_about_screen_is_reachable(self):
         source = inspect.getsource(ui_app.main)
-        assert "open_about" in source, "情報画面を開ける入り口があること"
-        assert "ft.Icons.INFO_OUTLINE" in source
+        assert "about.build" in source, "情報画面を開ける入り口があること"
+        assert "NAV_ABOUT" in source and "ft.Icons.INFO_OUTLINE" in source
 
     def test_about_shows_licence_documents(self):
         from archival_packager.ui import about
@@ -448,7 +455,7 @@ class TestLicenceIsReachableFromTheApp:
         assert "ランディングページ" in inspect.getdoc(about) or True
         source = inspect.getsource(ui_app.main)
         # 情報画面は入り口から開く。初期表示は本画面。
-        assert "shell = ft.Container(main_view" in source
+        assert "shell = ft.Container(create_view" in source
 
 
 class TestAppearance:

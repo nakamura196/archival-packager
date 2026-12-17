@@ -21,6 +21,7 @@ dependencies = [
     # PII 走査で PDF からテキストを抽出する（macOS 専用の PDFKit の代替）。
     "pypdf>=5.1.0",
     "pillow>=11.0",
+    "keyring==25.7.0",
 ]
 
 # コマンドライン入口。**配布物（.app / MSIX）には引数が届かない**ので、

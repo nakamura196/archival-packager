@@ -23,12 +23,11 @@ TEXTS: dict[str, str] = {
     # ヘッダー・共通
     # ------------------------------------------------------------------
     "表示言語": "Display language",
-    "使い方・ライセンス・連絡先": "How to use, licenses, contact",
     # ------------------------------------------------------------------
     # 変換の規則（ui/rules.py）
     # ------------------------------------------------------------------
     "変換の規則": "Conversion rules",
-    "AIP を作るときの変換の規則を見る・足す": "View or add the conversion rules used when creating an AIP",
+    "設定": "Settings",
     "AIP を作るとき、どの形式をどう変換するかの規則です。"
     "自分で規則を足すには、規則のファイルに書いて保存し、「読み直す」を押します。":
         "These rules decide which formats are converted, and how, when an AIP is created. "
@@ -711,4 +710,99 @@ TEXTS: dict[str, str] = {
     "マイナンバー": "My Number",
     "クレジットカード番号": "Credit card number",
     "郵便番号": "Postal code",
+    # ------------------------------------------------------------------
+    # 登録先へ送る（DIP・ui/publish_panel.py）
+    # ------------------------------------------------------------------
+    "登録先":
+        "Target system",
+    "接続を確かめる":
+        "Test connection",
+    "設定を保存":
+        "Save settings",
+    "確認だけ（登録しない）":
+        "Dry run (do not register)",
+    "登録する":
+        "Register",
+    "登録先の設定":
+        "Target settings",
+    ("一度入れて保存すれば、次からは入れ直す必要はありません。"
+     "パスワードはこの PC のキーチェーンに保存され、設定ファイルには書きません。"):
+        "Enter these once and save them; you will not need to retype them. The password is "
+        "stored in this computer's keychain and is never written to the settings file.",
+    "登録する AIP":
+        "AIP to register",
+    "AIP のフォルダを選ぶ":
+        "Choose the AIP folder",
+    "DIP の出力先":
+        "DIP destination",
+    "閲覧用の写しを作る場所です。AIP の中には書き込みません。":
+        "Where the access copies are created. Nothing is written inside the AIP.",
+    "設定を保存しました。":
+        "Settings saved.",
+    "DIP の出力先を選ぶ":
+        "Choose the DIP destination",
+    "AIP のフォルダ":
+        "AIP folder",
+    "AIP の外の出力先":
+        "A destination outside the AIP",
+    "接続を確かめました":
+        "Connection checked",
+    "AIP を読み、閲覧用の写しを作っています":
+        "Reading the AIP and making access copies",
+    "{target} への登録を試しました（登録はしていません）":
+        "Dry run for {target} finished (nothing was registered)",
+    "確認だけのため、出力先に DIP フォルダは作っていません。":
+        "Dry run only: no DIP folder was created in the destination.",
+    "{target} への登録を行いました":
+        "Registered in {target}",
+    "閲覧用の画像: {count} 件":
+        "Access images: {count}",
+    "閲覧用を作らなかったもの: {count} 件":
+        "Items without an access copy: {count}",
+    "気をつけたい点":
+        "Points to note",
+    "あと {items} を入れると登録できます":
+        "Enter {items} to enable registration",
+    "出力先を選ぶ":
+        "Choose destination",
+    "作る": "Create",
+    "登録先へ送る": "Send to catalogue",
+    "パッケージの中身を見る": "View a package",
+    "作った SIP や AIP のフォルダを選ぶと、中身を確かめられます。フォルダは変更しません。":
+        "Choose the folder of a SIP or AIP to look inside it. The folder is not modified.",
+    "パッケージのフォルダを選ぶ": "Choose a package folder",
+    "中身を見るパッケージのフォルダを選ぶ": "Choose the package folder to view",
+    "この AIP を登録先へ送る": "Send this AIP to a catalogue",
+    "ArchivesSpace などに登録するときに使います。AIP は変更しません。":
+        "Use this to register it in a system such as ArchivesSpace. The AIP is not modified.",
+    "API の URL": "API URL",
+    "例: http://localhost:8090/staff/api": "e.g. http://localhost:8090/staff/api",
+    "リポジトリの番号": "Repository number",
+    "URL の /repositories/<番号> の数字": "The number in the URL /repositories/<number>",
+    "探す資料群の識別子": "Identifier of the collection to look in",
+    "空なら全資料群から探す。同じ番号が別の資料群にあるときは指定する":
+        "Leave empty to search all collections. Specify it if the same number "
+        "exists in another collection.",
+    "ユーザー名": "Username",
+    "パスワード": "Password",
+    "AtoM の URL": "AtoM URL",
+    "例: https://atom.example.org（末尾の / は不要）":
+        "e.g. https://atom.example.org (without a trailing slash)",
+    "空なら全体から探す。同じ識別子が別の資料群にあるときは指定する":
+        "Leave empty to search everywhere. Specify it if the same identifier "
+        "exists in another fonds.",
+    "API 鍵": "API key",
+    "AtoM の利用者の画面（ユーザー → 編集 → REST API 鍵）で作る":
+        "Create one in AtoM under User → Edit → REST API key",
+    "Access のクライアント ID": "Access client ID",
+    "Access のクライアントシークレット": "Access client secret",
+    "登録を取り消す": "Withdraw registration",
+    "選んだ AIP の閲覧用画像を登録先から外します。目録（資料の記述）は残ります。"
+    "まず何が消えるかを示し、もう一度押すと消します。":
+        "Removes the access images of the chosen AIP from the catalogue. The description "
+        "of the record stays. It first shows what will be removed; press again to remove it.",
+    "取り消すと、次のものが消えます（まだ消していません）":
+        "Withdrawing will remove the following (nothing has been removed yet)",
+    "{target} の登録を取り消しました": "Withdrew the registration from {target}",
+    "取り消す（元に戻せません）": "Withdraw (cannot be undone)",
 }

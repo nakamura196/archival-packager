@@ -1,0 +1,168 @@
+{
+  "_about": [
+    "Narration for the video of sending an AIP to AtoM (scripts/docs/record_publish.py --target atom).",
+    "One entry = one step of the recording script, matched by id. Same format as narration-publish.json."
+  ],
+  "publish": [
+    {
+      "id": "intro",
+      "ja": {
+        "text": "ここでは、作った AIP を AtoM に登録し、閲覧用の画像を載せて、そのあと取り消す手順をお見せします。",
+        "say": "ここでは、作ったエーアイピーを、エートムに登録し、閲覧用の画像をのせて、そのあと取り消す手順を、お見せします。"
+      },
+      "en": {
+        "text": "This video shows how to register an AIP in AtoM, put viewing copies of its images there, and then withdraw them."
+      }
+    },
+    {
+      "id": "nav",
+      "ja": {
+        "text": "左の「登録先へ送る」を押します。",
+        "say": "左の、登録先へおくる、を押します。"
+      },
+      "en": {
+        "text": "Press \"Send to a repository\" on the left."
+      }
+    },
+    {
+      "id": "aip",
+      "ja": {
+        "text": "「AIP のフォルダを選ぶ」で、登録する AIP を選びます。フォルダを選ぶ窓は、この動画では省いています。",
+        "say": "エーアイピーのフォルダを選ぶ、で、登録するエーアイピーを選びます。フォルダを選ぶまどは、この動画では、はぶいています。"
+      },
+      "en": {
+        "text": "Use \"Choose the AIP folder\" to pick the AIP. The folder picker is skipped in this video."
+      }
+    },
+    {
+      "id": "out",
+      "ja": {
+        "text": "「出力先を選ぶ」で、閲覧用の写し、DIP を作る場所を選びます。AIP の中には書き込みません。",
+        "say": "出力先を選ぶ、で、閲覧用の写し、ディップを作る場所を選びます。エーアイピーの中には、書き込みません。"
+      },
+      "en": {
+        "text": "Use \"Choose a destination\" for the place where the viewing copy, the DIP, is made. Nothing is written inside the AIP."
+      }
+    },
+    {
+      "id": "target",
+      "ja": {
+        "text": "「登録先」から、AtoM を選びます。",
+        "say": "登録先から、エートムを選びます。"
+      },
+      "en": {
+        "text": "Choose AtoM as the repository."
+      }
+    },
+    {
+      "id": "url",
+      "ja": {
+        "text": "「AtoM の URL」には、AtoM のアドレスを入れます。",
+        "say": "エートムのユーアールエルには、エートムのアドレスを入れます。"
+      },
+      "en": {
+        "text": "Enter the address of AtoM."
+      }
+    },
+    {
+      "id": "fonds",
+      "ja": {
+        "text": "「探す資料群の識別子」は、空でも動きます。同じ識別子の記述が別の資料群にもあるときは、ここで絞ります。ここでは RCA と入れます。",
+        "say": "探す資料群の識別子は、からでも動きます。同じ識別子の記述が、別の資料群にもあるときは、ここでしぼります。ここでは、アールシーエー、と入れます。"
+      },
+      "en": {
+        "text": "The collection identifier may be left empty. If records with the same identifier exist in other collections, narrow it down here. Here we enter RCA."
+      }
+    },
+    {
+      "id": "api_key",
+      "ja": {
+        "text": "「API 鍵」には、AtoM の利用者の画面で作った鍵を入れます。この鍵は、このパソコンのキーチェーンに保存され、設定のファイルには書きません。",
+        "say": "エーピーアイのかぎには、エートムの利用者の画面で作った、かぎを入れます。このかぎは、このパソコンのキーチェーンに保存され、設定のファイルには、書きません。"
+      },
+      "en": {
+        "text": "For \"API key\", enter the key made on the user page of AtoM. It is kept in this computer's keychain, never in the settings file."
+      }
+    },
+    {
+      "id": "check",
+      "ja": {
+        "text": "「接続を確かめる」を押すと、鍵で接続できるか、画像の受け口が入っているかを確かめます。",
+        "say": "接続をたしかめる、を押すと、かぎで接続できるか、画像のうけぐちが入っているかを、たしかめます。"
+      },
+      "en": {
+        "text": "\"Check connection\" confirms that the key works and that the image upload point is installed."
+      }
+    },
+    {
+      "id": "save",
+      "ja": {
+        "text": "「設定を保存」を押せば、次からは入れ直す必要はありません。",
+        "say": "設定を保存、を押せば、次からは、入れ直す必要はありません。"
+      },
+      "en": {
+        "text": "Press \"Save settings\", and you will not need to enter them again."
+      }
+    },
+    {
+      "id": "dry",
+      "ja": {
+        "text": "まず「確認だけ」を押します。AtoM には何も送らず、どの記述に結びつけて、何枚送るかだけを示します。",
+        "say": "まず、確認だけ、を押します。エートムには、なにも送らず、どの記述に結びつけて、なんまい送るかだけを、示します。"
+      },
+      "en": {
+        "text": "First press \"Check only\". Nothing is sent to AtoM; it only shows which record the images will be linked to and how many will be sent."
+      }
+    },
+    {
+      "id": "run",
+      "ja": {
+        "text": "よければ「登録する」を押します。画像を縮めた写しを作り、AtoM に送ります。",
+        "say": "よければ、登録する、を押します。画像をちぢめた写しを作り、エートムに送ります。"
+      },
+      "en": {
+        "text": "Then press \"Register\". Smaller copies of the images are made and sent to AtoM."
+      }
+    },
+    {
+      "id": "open",
+      "ja": {
+        "text": "AtoM の公開ページを開くと、目録の記述の下に、送った画像が二件、子の記述として並んでいます。一件を開くと、画像を見ることができます。",
+        "say": "エートムの、公開ページをひらくと、目録の記述の下に、送った画像がにけん、ひとつ下の記述として、ならんでいます。いっけんをひらくと、画像を見ることができます。"
+      },
+      "en": {
+        "text": "On the public page of AtoM, the two images appear as child records under the catalogue record. Open one to see its image."
+      }
+    },
+    {
+      "id": "unpublish",
+      "ja": {
+        "text": "登録をやめるときは、「登録を取り消す」を押します。まず、消えるものの一覧が出ます。この時点では、まだ消していません。",
+        "say": "登録をやめるときは、登録を取り消す、を押します。まず、消えるものの一覧が出ます。この時点では、まだ消していません。"
+      },
+      "en": {
+        "text": "To withdraw, press \"Withdraw registration\". The list of what will be removed appears first. Nothing has been removed yet."
+      }
+    },
+    {
+      "id": "confirm",
+      "ja": {
+        "text": "よければ「取り消す」を押します。送ったひとつ下の記述と画像が消えます。親の記述は残ります。",
+        "say": "よければ、取り消す、を押します。送ったひとつ下の記述と画像が消えます。親の記述は、残ります。"
+      },
+      "en": {
+        "text": "Press \"Withdraw\" to confirm. The child records and images that were sent are removed. The parent record stays."
+      }
+    },
+    {
+      "id": "after",
+      "ja": {
+        "text": "もう一度公開ページを見ると、子の記述はなくなり、登録する前の状態に戻っています。",
+        "say": "もう一度、公開ページを見ると、ひとつ下の記述はなくなり、登録する前の状態に、もどっています。"
+      },
+      "en": {
+        "text": "Looking at the public page again, the child records are gone and the page is back to how it was before."
+      }
+    }
+  ]
+}

@@ -134,17 +134,18 @@ class TestReload:
         user_file.parent.mkdir(parents=True)
         user_file.write_text(DOCX_RULE, encoding="utf-8")
         control = rules.build(on_close=lambda: None, is_busy=lambda: True)
-        reload_button = _find_button(control, "読み直す")
-        status = control.content.controls[4]
+        content = control.controls[2].content
+        reload_button = _find_button(content, "読み直す")
+        status = content.controls[3]
         status.update = body_update = MagicMock()
-        control.content.controls[6].update = body_update
+        content.controls[5].update = body_update
         reload_button.on_click(None)
         assert conversion_registry.rule_for("fmt/412", DerivativePurpose.PRESERVATION) is None
         assert "読み直せません" in status.value
 
 
-def _find_button(control, label):
-    row = control.content.controls[3]
+def _find_button(content, label):
+    row = content.controls[2]
     return next(b for b in row.controls if getattr(b, "content", None) == label
                 or getattr(b, "text", None) == label)
 
