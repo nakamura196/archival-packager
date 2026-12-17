@@ -23,6 +23,10 @@ footer: "連絡先: nakamura.satoru@mail.u-tokyo.ac.jp"
 **はじめての方は** [はじめての方へ](guide/) をご覧ください。インストールから
 使い方までを、音声つきの動画で説明しています。
 
+### お知らせ
+
+- **2026-12-16**: [v0.2.0 を公開しました（DIP 連携・テンプレート設定・変換の規則・左メニュー）](news/2026-12-16-v020.html)
+
 ### 動画で見る
 
 受入パッケージ（SIP）を作る動画のあと、長期保存パッケージ（AIP）を作る動画が続けて流れます。
@@ -36,7 +40,8 @@ footer: "連絡先: nakamura.satoru@mail.u-tokyo.ac.jp"
 | | |
 | --- | --- |
 | Windows | [Microsoft Store](https://apps.microsoft.com/detail/9N6XJD7THHPZ) |
-| macOS | [Releases](https://github.com/nakamura196/archival-packager/releases/latest)（署名・公証済みの `.dmg`） |
+| macOS（フル機能版） | [Releases](https://github.com/nakamura196/archival-packager/releases/latest)（署名・公証済みの `.dmg`） |
+| macOS（Mac App Store 版） | 審査中（ClamAV なし・サンドボックス対応版） |
 
 導入作業は要りません。識別と検査に使う外部ツールは同梱しています。
 
