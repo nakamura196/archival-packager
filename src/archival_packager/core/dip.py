@@ -153,7 +153,7 @@ def build_dip(aip: AipSummary, out_dir: Path) -> Dip:
         if not src.is_file():
             dip.skipped.append(DipSkipped(rel, "AIP の中にファイルがありません"))
             continue
-        dest_rel = str(Path(rel).with_suffix(".jpg"))
+        dest_rel = Path(rel).with_suffix(".jpg").as_posix()
         try:
             width, height = _to_access_jpeg(src, root / dest_rel)
         except (OSError, Image.DecompressionBombError) as exc:

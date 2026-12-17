@@ -74,10 +74,13 @@ class TestTemplate:
         assert not any(r.source.value == "user" for r in table.rules.values())
         assert table.warnings == []
 
-    def test_example_works_once_enabled(self, user_file):
+    def test_example_works_once_enabled(self, user_file, monkeypatch):
         """enabled を true にすれば、そのまま規則として通ること（壊れた例を配らない）。"""
         import json
 
+        from archival_packager.core import fpr
+
+        monkeypatch.setattr(fpr, "bash_available", lambda: True)
         records = json.loads(rules.TEMPLATE)
         for r in records:
             r["fields"]["enabled"] = True
