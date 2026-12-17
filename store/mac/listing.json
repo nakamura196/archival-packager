@@ -1,0 +1,67 @@
+{
+  "_comment": "Mac App Store の掲載情報。scripts/mas_listing.py が App Store Connect に入れる。Mac App Store 版は GPL-2.0 の ClamAV を同梱しないため、その事実を明記する。副題に Apple の商標（Mac 等）を入れない（Guideline 5.2.5）。",
+  "appId": "6848497838",
+  "copyright": "2026 Satoru Nakamura",
+  "primaryCategory": "PRODUCTIVITY",
+  "secondaryCategory": "REFERENCE",
+  "contentRightsDeclaration": "DOES_NOT_USE_THIRD_PARTY_CONTENT",
+  "locales": {
+    "ja": {
+      "name": "Archival Packager",
+      "subtitle": "長期保存パッケージを手元で作成",
+      "privacyPolicyUrl": "https://ap.ldas.jp/privacy-policy.html",
+      "supportUrl": "https://ap.ldas.jp/",
+      "marketingUrl": "https://ap.ldas.jp/",
+      "keywords": "デジタルアーカイブ,長期保存,OAIS,アーカイブズ,メタデータ,BagIt,PREMIS,METS,SIP,AIP",
+      "promotionalText": "デジタル資料から、国際標準 OAIS の情報パッケージ（SIP・AIP・DIP）をコマンドライン操作なしで作成できます。",
+      "description": "Archival Packager は、デジタル資料を長期保存するための「情報パッケージ」を作成するデスクトップアプリケーションです。\n\nデジタル資料の長期保存には OAIS（Open Archival Information System）という国際標準がありますが、これを実装したシステムは導入と運用に高い技術力を必要とし、小規模な組織では手が出ないのが実情です。本アプリは、その最初の一歩にあたる作業を、専門的な知識なしに行えるようにしたものです。\n\nできること:\n・フォーマットの識別（siegfried / PRONOM の識別子を付与）\n・チェックサムの算出（SHA-256）\n・技術メタデータの記録（DFXML 形式）\n・記述シート、技術インベントリ、受入記録の作成。組織ごとのメタデータ・テンプレートにも対応\n・個人情報の候補の検出（マイナンバー、クレジットカード番号、電話番号、メールアドレス、郵便番号の 5 種別。Office 文書やメールにも対応。結果はマスク表示）\n・提出用情報パッケージ（SIP）の作成（BagIt 形式・METS・PREMIS に対応）\n・保存用情報パッケージ（AIP）の作成（METS に PREMIS を埋め込み、いつ何を行ったかの記録を残します）\n・TIFF・PDF・WAVE・GIF の形式検査（JHOVE）\n・提供用情報パッケージ（DIP）の作成と、ArchivesSpace・AtoM への登録\n\n特長:\n・インストール作業が要りません。siegfried と JHOVE は同梱しています\n・原本を変更しません。読み取るだけで、保存用や閲覧用の写しは別に作ります\n・出力は標準的な形式です。Archivematica や AtoM が読み取れる形に揃えています\n\nご注意（Mac App Store 版）:\n・画面は日本語と英語です\n・Mac App Store 版には ClamAV（GPL-2.0）を同梱していません。また、サンドボックスの制限により外部コマンドを呼ぶ変換規則は動作しません。これらが必要な場合は公式サイト（GitHub）版をご利用ください\n\n開発: 中村 覚（東京大学）・金 甫榮（人間文化研究機構）"
+    },
+    "en-US": {
+      "name": "Archival Packager",
+      "subtitle": "OAIS packages on your desktop",
+      "privacyPolicyUrl": "https://ap.ldas.jp/privacy-policy.html",
+      "supportUrl": "https://ap.ldas.jp/en.html",
+      "marketingUrl": "https://ap.ldas.jp/en.html",
+      "keywords": "digital preservation,OAIS,archives,BagIt,PREMIS,METS,archival,SIP,AIP,metadata",
+      "promotionalText": "Build OAIS information packages (SIP, AIP, DIP) from digital materials without using the command line.",
+      "description": "Archival Packager builds the information packages used to keep digital material readable over the long term.\n\nOAIS (Open Archival Information System) is the international reference model for digital preservation, but full systems demand substantial technical capacity to install and run. This application handles the first steps without requiring specialist knowledge.\n\nWhat it does:\n• Identifies file formats with siegfried, recording PRONOM identifiers\n• Calculates checksums (SHA-256) and records technical metadata in DFXML\n• Writes description spreadsheets, technical inventories and accession records, with customizable organization metadata templates\n• Scans for candidate personal information (Japanese My Number, credit card numbers, phone numbers, email addresses and postal codes, including Office documents and .eml files; results are masked)\n• Builds Submission Information Packages (SIP) with BagIt, METS and PREMIS\n• Builds Archival Information Packages (AIP) with embedded PREMIS preservation events\n• Validates TIFF, PDF, WAVE and GIF files with JHOVE\n• Builds Dissemination Information Packages (DIP) and publishes access copies to ArchivesSpace or AtoM\n\nWhy you might use it:\n• Nothing else to install: siegfried and JHOVE are bundled\n• Originals are never modified; preservation and access copies are written separately\n• Standard outputs compatible with Archivematica and AtoM\n\nPlease note (Mac App Store edition):\n• The interface is available in Japanese and English\n• The Mac App Store edition does not bundle ClamAV (GPL-2.0), and sandbox restrictions prevent conversion rules that invoke external commands. Use the GitHub edition if you need those features\n\nDeveloped by Satoru Nakamura (The University of Tokyo) and Boyoung Kim (National Institutes for the Humanities)."
+    }
+  },
+  "review": {
+    "contactFirstName": "Satoru",
+    "contactLastName": "Nakamura",
+    "contactPhone": "+81-3-5841-1615",
+    "contactEmail": "nakamura.satoru@mail.u-tokyo.ac.jp",
+    "demoAccountRequired": false,
+    "notes": "Archival Packager is a free academic desktop tool from The University of Tokyo and National Institutes for the Humanities for creating OAIS digital preservation packages (SIP / AIP / DIP). No account or sign-in is required to use the core features.\n\nHow to try it:\n1. Launch the app (it starts on the Create page).\n2. Choose any folder containing sample files (e.g. a few images or text files) as the Input, and choose another empty folder as the Destination.\n3. Enter a Title (required) and press Run.\n4. Once the SIP or AIP is created, click \"View contents\" to inspect the generated METS/PREMIS metadata, workflow diagram, and files.\n\nBundled signed tools (inside Contents/Resources/bin, signed with com.apple.security.app-sandbox + com.apple.security.inherit):\n- siegfried 1.11.6 (Apache-2.0): offline file format identification using PRONOM signatures.\n- JHOVE 1.34.0 (LGPL-2.1) with minimal Temurin 21 JRE (GPL-2.0 with Classpath Exception): offline format validation for TIFF, PDF, WAVE and GIF.\nNote: ClamAV is NOT bundled in this Mac App Store edition.\n\nNetwork use (com.apple.security.network.client):\n- Used only when the user explicitly configures and runs the optional \"Send to catalogue\" feature to upload access images (DIP) to their own ArchivesSpace or AtoM server.\nNo personal data or telemetry is collected or sent. Privacy policy: https://ap.ldas.jp/privacy-policy.html"
+  },
+  "ageRating": {
+    "enums_none": [
+      "alcoholTobaccoOrDrugUseOrReferences",
+      "contests",
+      "gamblingSimulated",
+      "gunsOrOtherWeapons",
+      "medicalOrTreatmentInformation",
+      "profanityOrCrudeHumor",
+      "sexualContentGraphicAndNudity",
+      "sexualContentOrNudity",
+      "horrorOrFearThemes",
+      "matureOrSuggestiveThemes",
+      "violenceCartoonOrFantasy",
+      "violenceRealisticProlongedGraphicOrSadistic",
+      "violenceRealistic"
+    ],
+    "booleans_false": [
+      "advertising",
+      "gambling",
+      "healthOrWellnessTopics",
+      "lootBox",
+      "messagingAndChat",
+      "parentalControls",
+      "ageAssurance",
+      "socialMedia",
+      "unrestrictedWebAccess",
+      "userGeneratedContent"
+    ]
+  }
+}

@@ -73,9 +73,10 @@ done < <(find "$APP" -type f -exec sh -c 'file -b "$1" | grep -q "Mach-O" && ech
 print "  対象 ${#machos[@]} 件"
 SF="$BIN/sf"
 JAVA="$BIN/jre/bin/java"
+JSPAWN="$BIN/jre/lib/jspawnhelper"
 for f in "${machos[@]}"; do
   [[ "$f" == "$APP/Contents/MacOS/"* ]] && continue
-  if [[ "$f" == "$SF" || "$f" == "$JAVA" ]]; then
+  if [[ "$f" == "$SF" || "$f" == "$JAVA" || "$f" == "$JSPAWN" ]]; then
     codesign --force -s "$IDENTITY" --entitlements "$ENT_CHILD" "$f" 2>/dev/null
   else
     codesign --force -s "$IDENTITY" "$f" 2>/dev/null
