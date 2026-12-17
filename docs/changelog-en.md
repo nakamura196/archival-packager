@@ -23,6 +23,31 @@ Readers use the application: say what changes on screen and in the packages, not
 Get the latest version from the Microsoft Store (Windows) or from the [GitHub releases](https://github.com/nakamura196/archival-packager/releases/latest) (Mac).
 See [Getting started](guide/en.html) for how to install it.
 
+## 0.2.0 (2026-12-16)
+
+### Highlights
+
+- **Added "Send to catalogue" (DIP creation and publishing for ArchivesSpace and AtoM).**
+  You can build access copies (DIP, JPEG up to 3000 px on the long edge) from an AIP and register them in a catalogue system without modifying the AIP.
+  - Use "Dry run (do not register)" to check which record will be linked before writing anything.
+  - Use "Withdraw registration" to remove the uploaded images and digital object while keeping the archival description.
+  - Passwords and API keys are stored in the OS keychain rather than in plain text files.
+- **Added a "Conversion rules" screen and support for Archivematica FPR JSON rules.**
+  You can view active conversion rules, open your user rule file (`rules.json` / `rules.toml`), and reload rules without restarting the application.
+- **Added organization metadata templates and a Settings screen.**
+  In addition to the standard Dublin Core fields, institutions can define reusable local metadata fields (such as original record numbers) and add ad-hoc key-value fields. These are stored in METS (`dmdSec`) and in a SIP CSV file.
+- **Strengthened operational workflows and PII scanning.**
+  - Partial split provenance links (PREMIS) are now supported when splitting an accession into multiple packages.
+  - PII scanning now extracts text from Office documents and email (`.eml`) files.
+  - The viewer now shows a bulk PII summary and lets you filter and copy lists of review items (errors and unidentified files).
+
+### Window and layout
+
+- **Added a persistent left navigation rail.**
+  Switch in one click between Create, View, Send to catalogue, Conversion rules, Settings, and About.
+- **BagIt packaging is now enabled by default in the GUI.**
+- The Overview tab now displays dates, scope and content, and local fields, with improved tree readability and navigation between SIP and AIP creation.
+
 ## 0.1.11 (2026-11-08)
 
 ### Highlights
