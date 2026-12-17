@@ -18,12 +18,12 @@ from lxml import etree
 
 from archival_packager.core import (
     aip_pipeline,
-    metadata_template as mt,
     mets,
     package_report,
     sip_mets,
     sip_pipeline,
 )
+from archival_packager.core import metadata_template as mt
 from archival_packager.core.aip_models import AIPFile, AIPOptions, DescriptiveMetadata
 from archival_packager.core.models import LocalField, SIPMetadata, SIPOptions
 from archival_packager.ui import settings, viewer
