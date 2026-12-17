@@ -61,7 +61,7 @@ MODE_FULL = "full"
 NAV_RAIL_WIDTH = 88
 
 #: ナビゲーションの行き先（rail の並び順）。
-NAV_CREATE, NAV_VIEW, NAV_PUBLISH, NAV_ABOUT = 0, 1, 2, 3
+NAV_CREATE, NAV_VIEW, NAV_PUBLISH, NAV_RULES, NAV_SETTINGS, NAV_ABOUT = 0, 1, 2, 3, 4, 5
 
 
 @dataclass
@@ -1287,18 +1287,41 @@ def main(page: ft.Page) -> None:
             if chosen:
                 open_viewer(Path(chosen))
 
-        return ft.Container(
-            ft.Column(
-                [
-                    ft.Text(t("パッケージの中身を見る"), weight=ft.FontWeight.BOLD, size=15),
-                    ft.Text(t("作った SIP や AIP のフォルダを選ぶと、中身を確かめられます。"
-                              "フォルダは変更しません。"), size=12),
-                    ft.OutlinedButton(t("パッケージのフォルダを選ぶ"), icon=ft.Icons.FOLDER,
-                                      on_click=_choose),
-                ],
-                spacing=10,
-            ),
-            padding=16,
+        return ft.Column(
+            [
+                ft.Container(
+                    ft.Row(
+                        [
+                            ft.Icon(ft.Icons.FIND_IN_PAGE_OUTLINED, size=18),
+                            ft.Text(t("パッケージの中身を見る"), weight=ft.FontWeight.BOLD, size=15),
+                        ],
+                        spacing=8,
+                    ),
+                    padding=ft.Padding.symmetric(horizontal=16, vertical=8),
+                ),
+                ft.Divider(height=1),
+                ft.Container(
+                    ft.Column(
+                        [
+                            ft.Text(
+                                t("作った SIP や AIP のフォルダを選ぶと、中身を確かめられます。"
+                                  "フォルダは変更しません。"),
+                                size=12,
+                            ),
+                            ft.OutlinedButton(
+                                t("パッケージのフォルダを選ぶ"),
+                                icon=ft.Icons.FOLDER,
+                                on_click=_choose,
+                            ),
+                        ],
+                        spacing=12,
+                    ),
+                    padding=20,
+                    expand=True,
+                ),
+            ],
+            expand=True,
+            spacing=0,
         )
 
     #: 行き先の中身を入れる器。ビューアはツリーと中身に幅が要るので、
@@ -1309,7 +1332,7 @@ def main(page: ft.Page) -> None:
         """左のナビゲーションの行き先を切り替える。
 
         作る・登録先へ送るは組み立て済みのものを差し替えるだけなので、
-        入力途中の内容は行き来しても残る。ビューアと情報は開くたびに組み立てる。
+        入力途中の内容は行き来しても残る。ビューア・変換の規則・設定・情報は開くたびに組み立てる。
         """
         nav.selected_index = index
         if index == NAV_CREATE:
@@ -1320,13 +1343,21 @@ def main(page: ft.Page) -> None:
             shell.content = viewer_holder
         elif index == NAV_PUBLISH:
             shell.content = publish_view
-        else:
+        elif index == NAV_RULES:
+            # 処理中かどうかは進捗のバーで見る（worker の finally で必ず消える）。
+            shell.content = rules.build(
+                on_close=close_viewer,
+                is_busy=lambda: bool(progress_bar.visible),
+            )
+        elif index == NAV_SETTINGS:
+            shell.content = settings.build(on_close=close_viewer, on_saved=reload_templates)
+        elif index == NAV_ABOUT:
             shell.content = about.build(on_close=close_viewer)
         if state.on_page:
             page.update()
 
     def close_viewer() -> None:
-        """ビューア・情報の「閉じる」。ビューアは選び直せる状態に戻し、作るへ戻る。"""
+        """各画面の「閉じる」。ビューアは選び直せる状態に戻し、作るへ戻る。"""
         viewer_holder.content = None
         go(NAV_CREATE)
 
@@ -1341,21 +1372,6 @@ def main(page: ft.Page) -> None:
     def open_viewer(path: Path) -> None:
         viewer_holder.content = viewer.build(path, on_close=close_viewer, on_copy=copy_text)
         go(NAV_VIEW)
-
-    def open_about(_e: ft.ControlEvent | None = None) -> None:
-        go(NAV_ABOUT)
-
-    def open_rules(_e: ft.ControlEvent | None = None) -> None:
-        # 処理中かどうかは進捗のバーで見る（worker の finally で必ず消える）。
-        shell.content = rules.build(
-            on_close=close_viewer,
-            is_busy=lambda: bool(progress_bar.visible),
-        )
-        shell.update()
-
-    def open_settings(_e: ft.ControlEvent | None = None) -> None:
-        shell.content = settings.build(on_close=close_viewer, on_saved=reload_templates)
-        shell.update()
 
     state.open_viewer = open_viewer
 
@@ -1380,6 +1396,12 @@ def main(page: ft.Page) -> None:
             ft.NavigationRailDestination(
                 icon=ft.Icons.CLOUD_UPLOAD_OUTLINED,
                 selected_icon=ft.Icons.CLOUD_UPLOAD, label=t("登録先へ送る")),
+            ft.NavigationRailDestination(
+                icon=ft.Icons.RULE, selected_icon=ft.Icons.RULE,
+                label=t("変換の規則")),
+            ft.NavigationRailDestination(
+                icon=ft.Icons.SETTINGS_OUTLINED, selected_icon=ft.Icons.SETTINGS,
+                label=t("設定")),
             ft.NavigationRailDestination(
                 icon=ft.Icons.INFO_OUTLINE, selected_icon=ft.Icons.INFO,
                 label=t("このアプリについて")),
@@ -1488,18 +1510,6 @@ def main(page: ft.Page) -> None:
                         color=ft.Colors.ON_SURFACE_VARIANT),
                 ft.Container(expand=True),
                 language,
-                # 変換の規則。利用者の規則（rules.toml）を画面からたどれる唯一の入口。
-                ft.TextButton(
-                    t("変換の規則"),
-                    icon=ft.Icons.RULE,
-                    tooltip=t("AIP を作るときの変換の規則を見る・足す"),
-                    on_click=open_rules,
-                ),
-                ft.IconButton(
-                    ft.Icons.SETTINGS_OUTLINED,
-                    tooltip=t("設定（メタデータ・テンプレート）"),
-                    on_click=open_settings,
-                ),
             ],
             spacing=8,
         ),

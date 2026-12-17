@@ -27,7 +27,7 @@ TEXTS: dict[str, str] = {
     # 変換の規則（ui/rules.py）
     # ------------------------------------------------------------------
     "変換の規則": "Conversion rules",
-    "AIP を作るときの変換の規則を見る・足す": "View or add the conversion rules used when creating an AIP",
+    "設定": "Settings",
     "AIP を作るとき、どの形式をどう変換するかの規則です。"
     "自分で規則を足すには、規則のファイルに書いて保存し、「読み直す」を押します。":
         "These rules decide which formats are converted, and how, when an AIP is created. "

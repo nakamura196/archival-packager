@@ -171,19 +171,22 @@ def build(*, on_close: Callable[[], None]) -> ft.Control:
 
     return ft.Column(
         [
-            ft.Row(
-                [
-                    ft.Icon(ft.Icons.INFO_OUTLINE, size=18),
-                    ft.Text(t("情報"), weight=ft.FontWeight.BOLD),
-                    ft.Container(expand=True),
-                    ft.TextButton(t("閉じる"), icon=ft.Icons.CLOSE,
-                                  on_click=lambda _e: on_close()),
-                ],
-                spacing=8,
+            ft.Container(
+                ft.Row(
+                    [
+                        ft.Icon(ft.Icons.INFO_OUTLINE, size=18),
+                        ft.Text(t("情報"), weight=ft.FontWeight.BOLD, size=15),
+                        ft.Container(expand=True),
+                        ft.TextButton(t("閉じる"), icon=ft.Icons.CLOSE,
+                                      on_click=lambda _e: on_close()),
+                    ],
+                    spacing=8,
+                ),
+                padding=ft.Padding.symmetric(horizontal=16, vertical=8),
             ),
             ft.Divider(height=1),
             tabs,
         ],
         expand=True,
-        spacing=8,
+        spacing=0,
     )

@@ -428,7 +428,7 @@ class TestLicenceIsReachableFromTheApp:
 
     def test_about_screen_is_reachable(self):
         source = inspect.getsource(ui_app.main)
-        assert "open_about" in source, "情報画面を開ける入り口があること"
+        assert "about.build" in source, "情報画面を開ける入り口があること"
         assert "NAV_ABOUT" in source and "ft.Icons.INFO_OUTLINE" in source
 
     def test_about_shows_licence_documents(self):

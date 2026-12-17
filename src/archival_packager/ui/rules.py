@@ -271,41 +271,51 @@ def build(*, on_close: Callable[[], None], is_busy: Callable[[], bool]) -> ft.Co
 
     fill(conversion_registry.table())
 
-    return ft.Container(
-        ft.Column(
-            [
+    content = ft.Column(
+        [
+            ft.Text(t("AIP を作るとき、どの形式をどう変換するかの規則です。"
+                      "自分で規則を足すには、規則のファイルに書いて保存し、"
+                      "「読み直す」を押します。"), size=12),
+            ft.Text(t("規則のファイル: {path}", path=path), size=12,
+                    font_family=_MONO, selectable=True),
+            ft.Row(
+                [
+                    ft.FilledButton(t("規則のファイルを開く"), icon=ft.Icons.EDIT_NOTE,
+                                    on_click=on_open),
+                    ft.OutlinedButton(t("場所を開く"), icon=ft.Icons.FOLDER_OPEN,
+                                      on_click=on_reveal),
+                    ft.OutlinedButton(t("読み直す"), icon=ft.Icons.REFRESH,
+                                      on_click=on_reload),
+                ],
+                spacing=8,
+                wrap=True,
+            ),
+            status,
+            ft.Divider(),
+            body,
+        ],
+        spacing=10,
+        scroll=ft.ScrollMode.AUTO,
+        expand=True,
+    )
+
+    return ft.Column(
+        [
+            ft.Container(
                 ft.Row(
                     [
-                        ft.Text(t("変換の規則"), weight=ft.FontWeight.BOLD, size=18),
+                        ft.Icon(ft.Icons.RULE, size=18),
+                        ft.Text(t("変換の規則"), weight=ft.FontWeight.BOLD, size=15),
                         ft.Container(expand=True),
                         ft.TextButton(t("閉じる"), icon=ft.Icons.CLOSE, on_click=lambda _e: on_close()),
-                    ]
-                ),
-                ft.Text(t("AIP を作るとき、どの形式をどう変換するかの規則です。"
-                          "自分で規則を足すには、規則のファイルに書いて保存し、"
-                          "「読み直す」を押します。"), size=12),
-                ft.Text(t("規則のファイル: {path}", path=path), size=12,
-                        font_family=_MONO, selectable=True),
-                ft.Row(
-                    [
-                        ft.FilledButton(t("規則のファイルを開く"), icon=ft.Icons.EDIT_NOTE,
-                                        on_click=on_open),
-                        ft.OutlinedButton(t("場所を開く"), icon=ft.Icons.FOLDER_OPEN,
-                                          on_click=on_reveal),
-                        ft.OutlinedButton(t("読み直す"), icon=ft.Icons.REFRESH,
-                                          on_click=on_reload),
                     ],
                     spacing=8,
-                    wrap=True,
                 ),
-                status,
-                ft.Divider(),
-                body,
-            ],
-            spacing=10,
-            scroll=ft.ScrollMode.AUTO,
-            expand=True,
-        ),
-        padding=20,
+                padding=ft.Padding.symmetric(horizontal=16, vertical=8),
+            ),
+            ft.Divider(height=1),
+            ft.Container(content, padding=20, expand=True),
+        ],
         expand=True,
+        spacing=0,
     )

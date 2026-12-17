@@ -1229,20 +1229,23 @@ def build(
 
     return ft.Column(
         [
-            ft.Row(
-                [
-                    ft.Icon(ft.Icons.INVENTORY_2_OUTLINED, size=18),
-                    ft.Text(t("生成結果: {name}", name=root.name),
-                            weight=ft.FontWeight.BOLD),
-                    ft.Container(expand=True),
-                    ft.TextButton(t("閉じる"), icon=ft.Icons.CLOSE,
-                                  on_click=lambda _e: on_close()),
-                ],
-                spacing=8,
+            ft.Container(
+                ft.Row(
+                    [
+                        ft.Icon(ft.Icons.INVENTORY_2_OUTLINED, size=18),
+                        ft.Text(t("生成結果: {name}", name=root.name),
+                                weight=ft.FontWeight.BOLD, size=15),
+                        ft.Container(expand=True),
+                        ft.TextButton(t("閉じる"), icon=ft.Icons.CLOSE,
+                                      on_click=lambda _e: on_close()),
+                    ],
+                    spacing=8,
+                ),
+                padding=ft.Padding.symmetric(horizontal=16, vertical=8),
             ),
             ft.Divider(height=1),
             body,
         ],
         expand=True,
-        spacing=8,
+        spacing=0,
     )
