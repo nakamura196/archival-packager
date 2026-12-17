@@ -26,6 +26,10 @@ born-digital and digitised files. macOS and Windows.
 **New to it?** [Getting started](guide/en.md) walks you through installing and
 using the application, with narrated videos.
 
+### News
+
+- **2026-12-16**: [Archival Packager v0.2.0 released (DIP publishing, metadata templates, conversion rules, left navigation)](news/2026-12-16-v020-en.html)
+
 ### Watch it
 
 The video on creating a SIP (submission package) plays first, followed by the one on creating an AIP (preservation package).
@@ -39,7 +43,8 @@ The video on creating a SIP (submission package) plays first, followed by the on
 | Platform | Where |
 | --- | --- |
 | Windows | [Microsoft Store](https://apps.microsoft.com/detail/9N6XJD7THHPZ) |
-| macOS | [Releases](https://github.com/nakamura196/archival-packager/releases/latest) (signed and notarised `.dmg`) |
+| macOS (full edition) | [Releases](https://github.com/nakamura196/archival-packager/releases/latest) (signed and notarised `.dmg`) |
+| macOS (Mac App Store edition) | Awaiting review (sandboxed edition without ClamAV) |
 
 Nothing else to install. The tools used for identification and scanning are
 bundled with the application.
